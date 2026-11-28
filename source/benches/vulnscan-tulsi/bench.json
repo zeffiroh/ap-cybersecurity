@@ -1,0 +1,81 @@
+{
+ "program": "vulnscan",
+ "title": "Tulsi Travels: an insurer's scan, a partner's server and two decoys",
+ "level": "Beginner",
+ "org": "Tulsi Travels, a 12-person travel agency in Jaipur, 5 systems on one office network",
+ "intro": "Wednesday 25 November. Tulsi's cyber insurer wants a vulnerability scan and a list of fixes before the policy renews on 1 December. Scan only what Tulsi owns, in the agreed window, tell the real problems from the false alarms, and prove it.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the triage check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Vulnerability scanner on the bench",
+   "walk": "Press Open the Vulnerability scanner at the top of this window. It opens on Tulsi's own asset list, not on a case. Read README.txt in the Evidence list below: it is the change ticket with the rules for the scan.",
+   "task": "Open the Vulnerability scanner on Tulsi's evidence and read the change ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "scope",
+   "title": "Set the scope and the window",
+   "walk": "In the scanner's Scope tab, read the asset list under the settings. One host has 'no: not in scope' in the Ours? column: that is the answer to the first question. Check that Targets says 192.168.20.0/24. README.txt says when the scan may run: set When to that window.",
+   "task": "Find the host in the asset list that you must not scan, and the time the scan is allowed to start.",
+   "hint": "A host in Tulsi's asset list isn't always Tulsi's. Scanning someone else's server without their written permission breaks the rules of engagement, and can break the law.",
+   "ask": [
+    ["Which host in the asset list must stay out of scope? Give its name or address.", ["api.skyroute.example", "203.0.113.50", "skyroute"]],
+    ["At what time may the scan start?", ["22:00", "22.00", "10 pm", "10pm", "10:00 pm", "tonight 22:00"]]
+   ]
+  },
+  {
+   "id": "safe",
+   "title": "Run a safe scan and read the findings",
+   "walk": "Set Scan type to Safe scan, no sign-in, and When to Tonight 22:00. Press Scan. When the Findings tab opens, count the High rows. Then find the row whose title says SMB version 1: its Host column is the second answer.",
+   "task": "Run a safe scan in the agreed window. Count the High findings, and find the host that still speaks SMB version 1.",
+   "hint": "The findings are sorted by risk, worst first. SMB version 1 is the old file-sharing protocol that the WannaCry worm used.",
+   "ask": [
+    ["How many High findings does the safe scan show?", ["5", "five"]],
+    ["Which host still has SMB version 1 turned on?", ["files01", "files01.tulsi.lan", "192.168.20.10"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Spot the two false alarms",
+   "walk": "Click AV-1001 on booking01 port 22. Read the green or red note under False positive: the banner carries Ubuntu's package suffix. Compare it with the installed version in README.txt. Then click AV-1111 on booking01 port 443 and read its False positive line against Vikram's note in README.txt.",
+   "task": "Two High-looking findings on booking01 come from the version number alone. Show from the evidence why neither is real.",
+   "hint": "Ubuntu and Debian back-port security fixes into the version they shipped, so the upstream number in a banner stays old. The package version is what counts.",
+   "ask": [
+    ["Which installed package version proves the OpenSSH finding is a false positive?", ["1:8.9p1-3ubuntu0.10", "8.9p1-3ubuntu0.10", "3ubuntu0.10"]],
+    ["Until when does Canonical give Ubuntu 22.04's nginx package security updates?", ["April 2027", "2027", "apr 2027"]]
+   ]
+  },
+  {
+   "id": "cred",
+   "title": "Prove it with a credentialed scan",
+   "walk": "Set Scan type to Credentialed scan (svc-scan account) and press Rescan. The green line under the findings lists what the local checks proved is not affected. Then look for the new finding on files01 that the network scan couldn't see: its title names the missing update.",
+   "task": "Rescan with the svc-scan account. Which finding does it prove is not real, and which missing update does it find on files01?",
+   "hint": "A credentialed scan signs in and reads installed packages and updates, so it can prove a back-port and find missing patches that a network scan can't.",
+   "ask": [
+    ["Which check does the credentialed scan prove is not affected on booking01? Give its ID.", ["AV-1001"]],
+    ["Which update is missing on files01?", ["MS17-010", "ms17-010", "ms17 010"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: a triage the insurer can trust",
+  "walk": "Keep the credentialed scan. In Findings, click each of these and set its Status, then Save triage: AV-2002 on files01 (the missing MS17-010), AV-1201 on files01 (SMB version 1) and AV-1003 on booking01 (passwords over SSH) as Confirmed. AV-1111 on booking01 as False positive, with the reason 'Ubuntu 22.04 package nginx 1.18.0-6ubuntu14.4, supported with security updates until April 2027'. Don't accept AV-2002 as a risk: it is known to be exploited.",
+  "task": "From a credentialed scan: confirm the three real problems (the missing MS17-010 and SMB version 1 on files01, password logins on booking01), mark the nginx version finding as a false positive with a reason that proves it, and don't mark any real problem as a false positive or an accepted risk.",
+  "hint": "Confirmed means 'real, and we will fix it'. A false positive needs proof another person can check. An accepted risk needs an owner and a review date, and a known-exploited finding shouldn't be accepted at all.",
+  "done": "A triage the insurer can trust. Next in real life: patch files01 with MS17-010 tonight and turn SMBv1 off, set PasswordAuthentication no on booking01 (keys only) and rescan to prove both, take the NAS and router admin pages off the office Wi-Fi, and send Ritu the CSV export for the insurer.",
+  "checks": [
+   {"at": "type", "eq": "cred", "why": "The last scan wasn't credentialed. The insurer wants proof: rescan with the svc-scan account."},
+   {"at": "notAffected", "has": ["AV-1001@192.168.20.20:22"], "why": "The OpenSSH finding isn't proved yet: a credentialed scan of booking01 reads the installed package and proves it."},
+   {"at": "confirmed", "has": ["AV-2002@192.168.20.10:0", "AV-1201@192.168.20.10:445", "AV-1003@192.168.20.20:22"], "why": "Not every real problem is confirmed: the missing MS17-010 and SMB version 1 on files01, and password logins on booking01."},
+   {"at": "fp", "has": ["AV-1111@192.168.20.20:443"], "why": "The nginx version finding on booking01 isn't marked as a false positive."},
+   {"at": "fp", "lacks": ["AV-2002@192.168.20.10:0", "AV-1201@192.168.20.10:445", "AV-1003@192.168.20.20:22", "AV-1203@192.168.20.10:3389", "AV-1804@192.168.20.30:5000"], "why": "A real problem is marked as a false positive. Open it again and read its plugin output."},
+   {"at": "accepted", "lacks": ["AV-2002@192.168.20.10:0"], "why": "The missing MS17-010 is accepted as a risk. It is known to be exploited: fix it, don't accept it."}
+  ]
+ }
+}

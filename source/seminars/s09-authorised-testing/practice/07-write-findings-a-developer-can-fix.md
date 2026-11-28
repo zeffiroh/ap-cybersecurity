@@ -1,0 +1,10 @@
+## 7. Write findings a developer can fix
+
+Write NM-04 to NM-06 the same way as in November: the exact request, what came back, why, the fix in code terms, the retest. Say what you saw, not the data.
+
+```tool report
+{"tpl": "findings", "title": "Penetration test findings: NimbuMart second test, 7 to 10 December 2026", "text": "# Penetration test findings: NimbuMart second test, 7 to 10 December 2026\n\n## Rules of engagement\n\nLetter of 2 December: the basket, checkout, reset and admin API, and 192.0.2.20. /api/orders, reviews, 192.0.2.12 and 192.0.2.21 were not touched. Accounts: demo, and the test customer jim.\n\n## Executive summary\n\nAn outsider could take over any account that uses a security question, act as an administrator with a token that has no signature, and fill a basket that pays them. All three are small fixes.\n\n## Findings\n\n**NM-05 Password reset answers are public (critical, CVSS 9.1).** GET /api/reset-question?email=jim@nimbu.shop gives \"What is your pet's name?\"; the answer is in jim's public reviews; POST /api/reset with it returns 200. Fix: reset by a one-time emailed link only. Retest: /api/reset refuses an answer.\n\n**NM-06 Admin API accepts unsigned tokens (high, CVSS 8.2).** A token with alg none and role admin gets 200 from GET /api/admin/users (4 accounts listed, not copied). Fix: verify with HS256 and the server's key only. Retest: 401.\n\n**NM-04 Basket accepts a negative quantity (medium, CVSS 6.5, money).** POST /api/basket {productId 3, qty -10} returns 200, total -40. Checkout was not pressed. Fix: a quantity of at least 1 on the server; totals from the database. Retest: 400.\n\n## What went well\n\nThe token secret is strong this time (no wordlist hit); the payment page stayed separate; the scan found only the staging host's old software.\n\n## Retest\n\nWritten dates needed first: the window ends 10 December 17:00.\n", "n": 5, "blank": ["text"]}
+```
+
+- [ ] Each finding reproducible from your text alone
+- [ ] No customer data in the report, and nothing from out-of-scope paths

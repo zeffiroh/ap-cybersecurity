@@ -28,16 +28,16 @@ ORDER BY ts;
 """
 
 STARRED = """STARRED EVENTS  Garnet Precision Engineering  6-7 Nov 2026, all times UTC
-22:43:02  vpn01    failed VPN login for s.kale from an outside address (bad password)
+22:43:02  vpn01    failed VPN login for s.kale from 203.0.113.140 (bad password)
 22:44:10  vpn01    success for s.kale, MFA not enrolled: the way in
-22:52     eng-ws14 remote desktop logon for s.kale from the VPN address: first machine
-23:05     eng-ws14 rundll32 opens lsass with full access: credential theft
-23:20:03  fs02     network logon from ENG-WS14 as adm.rjoshi, special privileges: stolen credentials worked
+22:52:31  eng-ws14 remote desktop logon for s.kale from the VPN address 10.50.9.21: first machine
+23:05:44  eng-ws14 rundll32 and comsvcs.dll dump lsass memory to lsass.dmp: credential theft
+23:20:03  fs02     network logon as adm.rjoshi from 10.50.2.14 (eng-ws14), special privileges: stolen credentials worked
 23:20:09  fs02     new service WinUpdSvc, a name made to look like Windows Update
-23:41     fs02     shadow copies deleted with vssadmin
-23:42     fs02     locker.exe starts encrypting D:\\Shares
-Note: the VPN session sent out about 1.84 GB before it closed at 00:58: probably data theft.
-"""
+23:41:01  fs02     shadow copies deleted with vssadmin
+23:42:10  fs02     locker.exe starts encrypting D:\\Shares
+Note: the VPN session sent out about 1.84 GB before the admin closed it at 00:58: probably data theft.
+""".splitlines(keepends=True)
 
 scenes = [
  chapter("Opening"),
@@ -51,18 +51,31 @@ scenes = [
  chapter("1. Rebuild the night on one timeline"),
  say("The merged timeline reads all the logs together and sorts every event by time. This saved DuckDB script turns each log into the same three columns, then keeps the window that matters, from 22:40 on Friday to midnight."),
  edit("timeline.sql", "code", (120, 60, 1700, 960)),
- wait(5),
+ after("Three blocks, one for each kind of log. Each block turns its log into the same three columns: the time, the source and the event."),
  close("code"),
  cmd("duckdb < timeline.sql", 6),
- after("Read it top to bottom. At 22:43 the VPN log shows a failed login for s.kale from an outside address. At 22:44:10, a success for the same account, and MFA says not enrolled. That's the way in: one password and no second factor. At 22:52 the workstation eng-ws14 logs a remote desktop logon for s.kale, coming from the address the VPN gave out. At 23:05 rundll32 opens lsass, the process that holds logged-in users' credentials. That's credential theft. At 23:20 the file server fs02 logs a network logon from ENG-WS14 as adm.rjoshi, an admin account. Six seconds later fs02 installs a new service, WinUpdSvc, a name made to look like Windows Update. At 23:41 the shadow copies are deleted, and at 23:42 locker.exe starts encrypting."),
- cmd("grep 'user=s.kale' vpn.log | grep session | cut -c1-170", 3),
- after("And the VPN session, when the admin finally closed it, had sent out about one point eight gigabytes. That means data was probably copied out before encryption."),
+ after("Twenty-eight events in just over an hour. Read it top to bottom. At 22:43 the VPN log shows a failed login for s.kale from an outside address. At 22:44:10, a success for the same account, and MFA says not enrolled. That's the way in: one password and no second factor. At 22:52 the workstation eng-ws14 logs a remote desktop logon for s.kale, coming from 10.50.9.21, the address the VPN gave out. Then come the attacker's first questions: whoami, who are the domain admins, where are the domain controllers. A PowerShell download from the attacker's own address follows."),
+ after("At 23:05 rundll32 uses comsvcs.dll to dump the memory of lsass, the process that holds logged-in users' credentials, into a file. That's credential theft. At 23:19, a tool called px.exe connects to the file server as adm.rjoshi, an admin account, with a password hash instead of a password. Thirteen seconds later the file server fs02 logs that network logon, from 10.50.2.14, which is eng-ws14. Six seconds after that, fs02 installs a new service, WinUpdSvc, a name made to look like Windows Update. At 23:41 the shadow copies are deleted, and at 23:42 locker.exe starts encrypting."),
+ cmd("grep 'user=s.kale' vpn.log | grep session | cut -c1-170", 3, cps=30),
+ after("And look at bytes out on the VPN session. When the admin finally closed it, it had sent out about one point eight gigabytes. So data was probably copied out before the encryption started."),
  clear,
 
  chapter("2. Star the events that tell the story"),
- say("Now star the events that tell the story, and notice the gaps. A quiet stretch can mean the attacker was busy somewhere you have no log for."),
+ say("Now star the events that tell the story, and name each step as you go. Notice the gaps, too. A quiet stretch can mean the attacker was busy somewhere you have no log for."),
  edit("starred-events.txt"),
- write(STARRED, cps=50),
+ write(STARRED[0], cps=50),
+ after("The failed login, then the success with no second factor. The way in."),
+ write("".join(STARRED[1:3]), cps=60),
+ after("The remote desktop logon. The first machine."),
+ write(STARRED[3], cps=60),
+ after("The lsass dump. Credential theft."),
+ write(STARRED[4], cps=60),
+ after("The admin logon on the file server. The stolen credentials worked."),
+ write(STARRED[5], cps=60),
+ after("The fake service, the deleted shadow copies, and the encryption."),
+ write("".join(STARRED[6:9]), cps=60),
+ after("And the data that left over the VPN."),
+ write(STARRED[9], cps=60),
  save_note(),
  close("note"),
  clear,

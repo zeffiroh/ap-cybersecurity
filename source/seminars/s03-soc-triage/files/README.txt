@@ -17,4 +17,5 @@ What you have:
   suspect/boarding-pass.strings.txt   printable strings from the file the antivirus quarantined at the front desk
   known_bad.txt, intel.json           indicators from the hotel association's alert and from a threat-intel feed
   ai-verdicts.json        what the AI triage assistant said about each alert
+  edr-processes.csv       the EDR's process list for pms01 and frontdesk-pc02 (open it in the EDR console)
   travel.csv              the staff travel calendar

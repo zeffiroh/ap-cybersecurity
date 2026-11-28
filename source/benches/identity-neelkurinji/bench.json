@@ -1,0 +1,71 @@
+{
+ "program": "identity",
+ "title": "Neelkurinji College: a forgotten vendor, an admin Principal, a library path to the domain controller and two decoys",
+ "level": "Beginner",
+ "org": "Neelkurinji College of Arts and Science, Kochi, 14 accounts in one Windows domain",
+ "intro": "Tuesday 24 November. The university's IT auditors visit on 10 December. George, the IT head, needs every account reviewed: who still works here, who has more rights than the job needs, and whether an ordinary account could take over the domain controller. Some accounts look alarming and are fine. Decide, then prove your decisions.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the review check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Identity and access on the bench",
+   "walk": "Press Open Identity and access at the top of this window. It opens on Neelkurinji's accounts, not on a case. Read README.txt in the Evidence list below first: HR and IT explain several accounts there.",
+   "task": "Open Identity and access on Neelkurinji's evidence and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "review",
+   "title": "Read the access review",
+   "walk": "Stay on the Access review tab. The grey note at the top says how many accounts were loaded. Read the Findings column: one account has a Critical finding (Temporary or former staff with admin rights). Then find the principal row and read which admin group the finding names.",
+   "task": "Count the accounts, find the account with a Critical finding, and the admin group that the Principal's account should not be in.",
+   "hint": "Findings in red are high or critical. 'Admin rights outside IT' names the group in brackets.",
+   "ask": [
+    ["How many accounts does the review load?", ["14", "fourteen"]],
+    ["Which account has a Critical finding?", ["webvendor.anil"]],
+    ["Which admin group is the Principal's account in?", ["Domain-Admins", "domain admins"]]
+   ]
+  },
+  {
+   "id": "paths",
+   "title": "Walk the attack path from the library",
+   "walk": "Press the Attack paths tab. Set Start from to k.varghese (a library assistant with no admin rights) and Goal to dc01, then press Find paths. Read each step of Path 1. Then start from webvendor.anil with the goal Domain-Admins and press Find paths again.",
+   "task": "Find how an ordinary library assistant could reach the domain controller dc01, and which account in the middle of that path should not have the rights it has.",
+   "hint": "GenericAll means full control: Library-Staff can reset that account's password. Backup-Operators can copy dc01's password database, which is as good as owning the domain. Break any one step and the path closes.",
+   "ask": [
+    ["How many steps is the shortest path from k.varghese to dc01?", ["4", "four"]],
+    ["Which service account sits in the middle of that path?", ["svc-libsys"]],
+    ["From webvendor.anil to Domain-Admins, whose saved login on web01 does the path use?", ["adm.george"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Check the two accounts that only look risky",
+   "walk": "Back on Access review, find it.emergency: its finding says it has not been used for a number of days. Compare that with note 3 in README.txt. Then find intern.aditi: its finding gives the day she leaves. Compare it with note 4.",
+   "task": "Two flagged accounts are working as the college intends. Show why, from the review and the ticket.",
+   "hint": "An emergency ('break-glass') account is meant to sit unused, locked away, with strong MFA. A leaver who still has work to do keeps her access until her last day.",
+   "ask": [
+    ["How many days since it.emergency was last used?", ["102"]],
+    ["On what date does intern.aditi leave?", ["2026-12-15", "15 December 2026", "15 december", "15/12/2026", "15-12-2026", "december 15"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: decisions the auditors will accept",
+  "walk": "In the Decision column choose: webvendor.anil, Disable. principal, Remove some groups (she only needs Exam-Cell, not Domain-Admins). svc-libsys, Remove some groups (take it out of Backup-Operators, which also closes the library path to dc01). it.emergency, Keep. intern.aditi, Keep. Then press Save my access decisions.",
+  "task": "Make a decision for each of the three real problems (the former contractor, the Principal's admin rights, the library service account on the path to dc01) and for the two accounts that only look risky, then save your access decisions.",
+  "hint": "Disable, don't delete, someone who has left: the auditors want to see what the account did. Taking away the one group that isn't needed is better than disabling an account people use every day. MFA alone doesn't fix rights the job doesn't need.",
+  "done": "A review the auditors will accept. Next in a real college: take the Principal's account out of Domain-Admins and set up MFA for it, take svc-libsys out of Backup-Operators and remove Library-Staff's full control over it, check what webvendor.anil did since March in the sign-in logs, test it.emergency's envelope again next quarter, and run the review again after the leaver process closes Aditi's account on 15 December.",
+  "checks": [
+   {"at": ["decisions", "webvendor.anil"], "eq": "disable", "why": "The former website contractor still has an active admin account. Disable it (don't delete it: the audit needs its history)."},
+   {"at": ["decisions", "principal"], "eq": "reduce", "why": "The Principal's everyday account is still a Domain Admin. Remove the groups her job doesn't need: she only needs Exam-Cell."},
+   {"at": ["decisions", "svc-libsys"], "eq": "reduce", "why": "svc-libsys is still in Backup-Operators, so the library assistant's path to dc01 is still open. Remove that group."},
+   {"at": ["decisions", "it.emergency"], "eq": "keep", "why": "it.emergency is the college's sealed emergency account. It is meant to sit unused, and it has a security key: keep it."},
+   {"at": ["decisions", "intern.aditi"], "eq": "keep", "why": "Aditi still enters marks until 15 December and HR disables her account that day: keep it until then."}
+  ]
+ }
+}

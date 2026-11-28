@@ -2,7 +2,7 @@ from pathlib import Path
 
 from kit import REPLAY, ROOT, after, build, chapter, clear, close, cmd, edit, files_window, save_note, say, term, wait, write
 
-CHECK = (ROOT / "source" / "seminars" / "s08-cloud-devsecops" / "09-a-tested-python-check.py").read_text(encoding="utf-8")
+CHECK = (ROOT / "source" / "seminars" / "s08-cloud-devsecops" / "10-a-tested-python-check.py").read_text(encoding="utf-8")
 CHECK = CHECK.replace('Path("case/repo")', 'Path("repo")').replace("p.relative_to('case')", "p")
 
 RANK = """.mode box
@@ -59,7 +59,8 @@ scenes = [
  clear,
 
  chapter("3. Compare with the other scanners"),
- say("Step three: the platform team also ran Trivy on the built image, Checkov on the Terraform and Prowler on the live account. Monsoon's cloud provider isn't one we can reach from here, so we read their saved output."),
+ cmd("ls -l captured", 2),
+ after("Step three: three saved reports. The platform team also ran Trivy on the built image, Checkov on the Terraform and Prowler on the live account. Monsoon's cloud provider isn't one we can reach from here, so we read their saved output, one file at a time."),
  cmd("grep -E 'HIGH|CRITICAL|Total' captured/trivy-cart-api.txt | cut -c1-120", 3),
  cmd("grep FAILED captured/checkov-main-tf.txt | cut -c1-80", 3),
  cmd("grep ^FAIL captured/prowler-monsoon-prod.csv | cut -d, -f2,4,5", 3),
@@ -67,40 +68,49 @@ scenes = [
  clear,
 
  chapter("4. What the leaked key did"),
- say("Step four: follow the key into the cloud. The audit trail records every call."),
+ cmd("grep -n SCKA4TQ7WZ0M2RB8 repo/git-history.patch; grep -c SCKA4TQ7WZ0M2RB8 cloud/audit.json", 2.5),
+ after("Step four: follow the key into the cloud. Line nine of the patch is the deleted line with the key ID. The audit trail, which records every call to the account, has that same key on fifteen calls. Now let's see what each of them did."),
  cmd("jq -r '.[] | [.time[5:16], .identity, .action, (.resource // \"\"), .region, .source_ip] | @tsv' cloud/audit.json | column -t -s $'\\t'", 4),
  after("Every normal call comes from 203.0.113.20, the CI runners, or the CTO. At 21:40 on the eleventh, ci-deployer's key is used from 198.51.100.91. Who am I. Which regions exist. Then eight GPU instances in ap-southeast-3, a region Monsoon never uses: crypto-mining, which is the bill. Then a new access key, so they can come back, and one invoice from the public bucket. Three in the morning in Bengaluru, and nobody was watching."),
  clear,
 
  chapter("5. Least privilege for the pipeline"),
- say("Step five: the CI key needed to do one thing, deploy cart-api, and it was allowed to do everything. The same replay script we used in the identity seminar checks every recorded call against a policy."),
+ cmd("jq '.identities[] | select(.name==\"ci-deployer\") | .policies' cloud/policies.json", 2.5),
+ after("Step five: this is ci-deployer's policy today. One statement: allow star, every action, on star, every resource. The key needed to do one thing, deploy cart-api, and it was allowed to do everything. The same replay script we used in the identity seminar checks every recorded call against a policy."),
  cmd("python3 replay.py cloud/policies.json 198.51.100.91 | head -n 2", 3),
  cmd("jq '(.identities[] | select(.name==\"ci-deployer\") | .policies) = [{\"name\":\"deploy-cart-api\",\"statements\":[{\"effect\":\"Allow\",\"actions\":[\"DeployService\"],\"resources\":[\"service/cart-api\"]}]}]' cloud/policies.json > policies-new.json && python3 replay.py policies-new.json 198.51.100.91", 3.5),
  after("Twelve attacker actions allowed before, zero after, and the three deploys still work. Zero and zero. Better still, the CI should get short-lived credentials, so there's no stored key to leak."),
  clear,
 
- chapter("6. Rank every finding"),
- say("Step six: ten findings, one small team. CVSS scores matter, but two facts matter more: is it reachable from the internet, and is it already being exploited? This DuckDB query ranks the register by those first."),
+ chapter("6. Scan the staging network"),
+ cmd("column -t -s '|' staging/hosts.txt", 2.5),
+ after("Step six: the code scan read what's written down. This is what's running: the staging asset list. Three hosts: cart-api with SSH, the website and a debug port 3000, a worker with an old OpenSSH 7.9, and the orders database."),
+ cmd("grep -o 'sudo=[^ ]*' staging/scan_creds.txt", 2),
+ after("The scan account can sign in to two of them and read the installed packages. The worker has sudo 1.8.27-1+deb10u2, one release before Debian's fix for the Baron Samedit flaw, which attackers are known to use. On the course site, the Vulnerability scanner runs this as a credentialed scan in tonight's 22:00 window, and sends its five findings to patch priority."),
+ clear,
+
+ chapter("7. Rank every finding"),
+ say("Step seven: ten findings, one small team. CVSS scores matter, but two facts matter more: is it reachable from the internet, and is it already being exploited? This DuckDB query ranks the register by those first."),
  cmd("duckdb < rank.sql", 4),
  after("The leaked cloud key and the public bucket are being exploited right now: fix today. Any other leaked secret gets revoked this week, whatever its score, because revoking costs minutes. Then the internet-facing flaws, and the root container and the worker library can wait for the next sprint."),
  clear,
 
- chapter("7. Write the pipeline gate"),
- say("Step seven: everything so far fixes today. The gate stops tomorrow. Be strict where a mistake is expensive and light where it isn't. A gate that blocks everything teaches people to go around it."),
+ chapter("8. Write the pipeline gate"),
+ say("Step eight: everything so far fixes today. The gate stops tomorrow. Be strict where a mistake is expensive and light where it isn't. A gate that blocks everything teaches people to go around it."),
  edit("gate.yml"),
  write(GATE, cps=40),
  save_note(),
  close("note"),
  clear,
 
- chapter("8. Automate the response"),
- say("Step eight: the miner started at three in the morning, Bengaluru time. A SOAR playbook does the routine part automatically and leaves the judgement to a person. These are the cloud alerts it would have worked on."),
+ chapter("9. Automate the response"),
+ say("Step nine: the miner started at three in the morning, Bengaluru time. A SOAR playbook does the routine part automatically and leaves the judgement to a person. These are the cloud alerts it would have worked on."),
  cmd("jq -r '.[] | [.id, .time[11:16], .rule] | @tsv' cloud/alerts-cloud.json | column -t -s $'\\t' | cut -c1-140", 3),
  after("On the course site, the playbook looks up indicators, opens tickets, blocks known-bad addresses, disables the abused key and pages someone. Deleting the instances is left to a person, because snapshots come first."),
  clear,
 
- chapter("9. A tested Python check"),
- say("Step nine: write the secret check ourselves, and test it before we trust it. Six rules, one per kind of secret. The password rule skips anything that starts with a dollar sign or var dot, because those are pointers, not secrets. Then five asserts, and only then a run over the whole repository."),
+ chapter("10. A tested Python check"),
+ say("Step ten: write the secret check ourselves, and test it before we trust it. Six rules, one per kind of secret. The password rule skips anything that starts with a dollar sign or var dot, because those are pointers, not secrets. Then five asserts, and only then a run over the whole repository."),
  edit("check.py", "code", (160, 40, 1600, 1000)),
  wait(5),
  close("code"),
@@ -108,8 +118,8 @@ scenes = [
  after("All tests pass, and it finds five: the four gitleaks found, plus the database password typed into the Kubernetes manifest, which gitleaks and Trivy both missed. Tests first, then trust."),
  clear,
 
- chapter("10. Hand in"),
- say("Step ten: hand in. The course notebook carries the scan results, the policy replay at zero and zero, the ranked register, the gate, the playbook run and the Python tests."),
+ chapter("11. Hand in"),
+ say("Step eleven: hand in. The course notebook carries the scan results, the policy replay at zero and zero, the ranked register, the gate, the playbook run and the Python tests."),
  cmd("ls -l *.yml *.py *.sql *.json", 2),
  chapter("Wrap-up"),
  say("That's a cloud review from code to account. A key removed from a file but not revoked, an administrator policy on a CI user, a public bucket, and nobody watching at three in the morning. You found them with real scanners, followed the key through the audit trail, cut it to zero and zero, ranked the work by what's exploited, wrote a gate for tomorrow and a check you've tested. Next, in Authorised testing, we break things on purpose, with permission. Thank you for watching."),

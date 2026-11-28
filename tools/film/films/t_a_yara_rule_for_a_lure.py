@@ -44,7 +44,7 @@ MISSES = """What each rule would miss
 domain-only.yar         nothing about this domain, but it also fires on our own alerts, intel and logs (5 files).
 guest-complaint-lure.yar a new email with a different subject, link path or threat; tighter means fewer false alarms and more misses.
 bp-grab-stealer.yar     a rebuilt version that changes more than one of the four strings; 3 of 4 gives some room.
-"""
+""".splitlines(keepends=True)
 
 scenes = [
  chapter("Opening"),
@@ -66,13 +66,19 @@ scenes = [
  cmd("yara -r -s ~/rules/guest-complaint-lure.yar .", 3),
  after("It matches one file: guest-complaint.eml, and minus s shows the three strings it found. That's the rule you'd ship. The third rule shows how YARA is usually used: on malware. The antivirus quarantined Boarding_Pass.pdf.exe at the front desk, a password stealer left on a guest's USB stick. The rule describes it by four strings from inside the program, and the condition says three of them, so one changed string doesn't let a new version slip past."),
  cmd("yara -r -s ~/rules/bp-grab-stealer.yar .", 3),
- after("One match."),
+ after("One match: the strings dump taken from the program, with all four strings in it."),
  clear,
 
  chapter("2. What each rule would miss"),
- say("Finally, write one line for each rule on what it would miss. For the tuned rule: a new email with a different subject or domain. That's the trade-off: tighter rules make fewer false alarms but miss more variations."),
+ say("Finally, write one line for each rule on what it would miss. That's the trade-off every rule makes: tighter rules make fewer false alarms, but miss more variations."),
  edit("rule-notes.txt"),
- write(MISSES, cps=46),
+ write(MISSES[0], cps=50),
+ after("The domain-only rule misses nothing about this domain. But it fires on five files, and four of them are ours."),
+ write(MISSES[1], cps=60),
+ after("The tuned rule misses a new email with a different subject, link or threat."),
+ write(MISSES[2], cps=60),
+ after("And the stealer rule misses a rebuilt version that changes more than one of its four strings. Three of four gives it some room."),
+ write(MISSES[3], cps=60),
  save_note(),
  close("note"),
  clear,

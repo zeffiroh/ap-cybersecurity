@@ -1,0 +1,90 @@
+{
+ "program": "mailauth",
+ "title": "Shivalik Insurance: a fake claim mail from their own address",
+ "level": "Beginner",
+ "org": "Shivalik Insurance Advisors, an insurance agency of 9 people in Dehradun that mails quotes and renewal reminders to its customers",
+ "intro": "Monday night, customers got a 'claim payout approved, pay the Rs 1,999 fee by UPI' mail from claims@shivalikinsure.example, Shivalik's real address. Two of them paid. In the same week Shivalik's real quotes and renewal reminders started landing in spam. Read the domain's mail records in the SPF, DKIM and DMARC program, find what is broken, check the IT helper's two ideas, and fix the records so a fake from Shivalik's address is rejected while Shivalik's own mail still passes.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the SPF, DKIM and DMARC program on the bench",
+   "walk": "Press Open the SPF, DKIM and DMARC program at the top of this window. The DNS records box fills itself from dns-records.txt. Click README.txt in the Evidence list below and read the ticket.",
+   "task": "Open the SPF, DKIM and DMARC program on Shivalik's evidence and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "spf",
+   "title": "Why does Shivalik's real mail go to spam?",
+   "walk": "In the Email list choose staff-quote.eml and press Check this email. Read the SPF box and the numbered line under the results. Then read the TXT lines for shivalikinsure.example in the DNS records box.",
+   "task": "Check Priya's real quote and find out why SPF doesn't pass for it.",
+   "hint": "A domain may have only one TXT record that starts with v=spf1. With two, the receiver can't tell which to use, and the answer is permerror: an error, never a pass.",
+   "ask": [
+    ["What does SPF give for staff-quote.eml?", ["permerror"]],
+    ["How many SPF records (v=spf1) does shivalikinsure.example have?", ["2", "two"]]
+   ]
+  },
+  {
+   "id": "dmarc",
+   "title": "Why did the fake get through?",
+   "walk": "Choose fake-claim-payout.eml and press Check this email. Read the Sending server, DMARC and Receiver should boxes. Then find the line in the DNS records box that starts with v=DMARC1 and read the name in front of it.",
+   "task": "Check the fake claim mail: where did it really come from, and why did no DMARC policy stop it?",
+   "hint": "Receivers look for the DMARC record at one exact name: _dmarc. in front of the domain in the From address. A v=DMARC1 record anywhere else is never read.",
+   "ask": [
+    ["Which server (IP address) really sent the fake claim mail?", ["192.0.2.66"]],
+    ["What does the DMARC box say for the fake?", ["none"]],
+    ["Which policy (p=) does Shivalik's misplaced DMARC record ask for?", ["none", "p=none"]]
+   ]
+  },
+  {
+   "id": "align",
+   "title": "Who signs the renewal reminders?",
+   "walk": "Choose renewal-reminder.eml and press Check this email. Read the DKIM box and the Aligned with From box.",
+   "task": "Check the real renewal reminder: which domain signed it with DKIM, and does that line up with the From address?",
+   "hint": "DMARC passes only if SPF or DKIM passes for the same domain as the From address. A signature by the reminder service's own domain is real, but it isn't Shivalik's, so the reminder has to rely on SPF.",
+   "ask": [
+    ["Which domain signed the renewal reminder (DKIM d=)?", ["renewnotify.example"]],
+    ["Is that DKIM signature aligned with the From domain? (yes or no)", ["no"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Check the IT helper's two ideas",
+   "walk": "Choose lookalike-kyc.eml and press Check this email. Read the From domain in the Aligned with From box and the DMARC box. Then read idea 1 and 2 in README.txt again.",
+   "task": "Check the KYC mail from the hyphen domain, and decide whether Shivalik's own records could stop it.",
+   "hint": "DMARC protects the exact domain whose records you publish. shivalik-insure.example has its own records, which its owner controls; nothing in shivalikinsure.example's DNS can change them. For idea 1: DMARC only counts an SPF pass, so softfail (~all) and fail (-all) are treated the same.",
+   "ask": [
+    ["What does DMARC give for lookalike-kyc.eml?", ["pass"]],
+    ["Whose DNS records decide that result? Give the domain.", ["shivalik-insure.example"]]
+   ]
+  },
+  {
+   "id": "after",
+   "title": "After your fix: the fake is rejected",
+   "walk": "Do this after the fix below is in the DNS records box. Choose fake-claim-payout.eml and press Check this email again. Read the SPF box and the Receiver should box.",
+   "task": "With your fixed records, check the fake claim mail again and read what the receiver should now do.",
+   "hint": "If this still says the receiver decides, the DMARC record isn't at _dmarc.shivalikinsure.example yet. If it says only report, the policy is still p=none.",
+   "ask": [
+    ["With your fixed records, what should the receiver do with the fake?", ["reject the message", "reject", "reject it"]],
+    ["What SPF result does the fake get now?", ["softfail", "fail"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: fakes rejected, real mail passes",
+  "walk": "In the DNS records box: replace the two v=spf1 lines with one line, TXT shivalikinsure.example \"v=spf1 include:_spf.postbox-mail.example include:spf.renewnotify.example ~all\". On the v=DMARC1 line change the name to _dmarc.shivalikinsure.example and p=none to p=reject. Check fake-claim-payout.eml (it should say reject the message) and staff-quote.eml (DMARC pass). Last, choose renewal-reminder.eml and press Check this email: the bench reads that last check.",
+  "task": "Fix Shivalik's records so the fake claim mail is rejected and both kinds of real mail pass DMARC. Your last check must be renewal-reminder.eml.",
+  "hint": "One SPF record that includes both services. The DMARC record at _dmarc. in front of the domain, with a policy that rejects. If you set p=reject before fixing SPF, the renewal reminders get rejected too: try it and see.",
+  "done": "Fixed. Fakes from shivalikinsure.example now fail DMARC and are rejected, and Shivalik's quotes and renewal reminders pass. Next in a real agency: ask the web agency to publish the same records at the registrar, ask RenewNotify to sign with d=shivalikinsure.example so reminders pass on DKIM too, read the DMARC reports for a week, tell customers Shivalik never asks for fees by UPI, and report shivalik-insure.example to its registrar and to CERT-In as a phishing domain.",
+  "checks": [
+   {"at": "file", "eq": "renewal-reminder.eml", "why": "Your last check wasn't renewal-reminder.eml. Choose it in the Email list and press Check this email again."},
+   {"at": "spf", "eq": "pass", "why": "SPF doesn't pass for the renewal reminder. Shivalik needs one v=spf1 record that includes both _spf.postbox-mail.example and spf.renewnotify.example."},
+   {"at": "dmarc", "eq": "pass", "why": "DMARC doesn't pass for the renewal reminder. Check that the DMARC record's name is _dmarc.shivalikinsure.example and that SPF passes."}
+  ]
+ }
+}

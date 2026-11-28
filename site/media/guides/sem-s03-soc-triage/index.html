@@ -15,7 +15,7 @@
 <p class="meta">Practitioner &middot; about 360 min</p>
 <p>Work a ten-alert morning queue at a lake-side hotel group: triage five reported emails, write and test a YARA rule, check indicators against intel and map them to ATT&amp;CK, decode a suspicious command in CyberChef, and review an AI assistant&#x27;s verdicts, including one that obeyed text an attacker wrote.</p>
 <div class="go"><a class="main" href="../../../notebook.html?ref=rb-sem-s03-soc-triage&amp;runbook=sem-s03-soc-triage">Walkthrough</a><a href="../../../notebook.html?ref=rb-sem-s03-soc-triage--guided&amp;runbook=sem-s03-soc-triage--guided">Practice</a><a href="../../../notebook.html?ref=rb-sem-s03-soc-triage--solo&amp;runbook=sem-s03-soc-triage--solo">Solo</a></div>
-<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>ai-verdicts.json</code>, <code>alerts-wednesday.json</code>, <code>intel.json</code>, <code>known_bad.txt</code>, <code>mail.log</code>, <code>proxy.log</code>, <code>README.txt</code>, <code>reported/gst-refund.eml</code>, <code>reported/guest-complaint.eml</code>, <code>reported/linen-offer.eml</code>, <code>reported/payslips.eml</code>, <code>reported/supplier-bank-change.eml</code>, <code>suspect/boarding-pass.strings.txt</code>, <code>travel.csv</code>.</p>
+<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>ai-verdicts.json</code>, <code>alerts-wednesday.json</code>, <code>edr-processes.csv</code>, <code>intel.json</code>, <code>known_bad.txt</code>, <code>mail.log</code>, <code>proxy.log</code>, <code>README.txt</code>, <code>reported/gst-refund.eml</code>, <code>reported/guest-complaint.eml</code>, <code>reported/linen-offer.eml</code>, <code>reported/payslips.eml</code>, <code>reported/supplier-bank-change.eml</code>, <code>suspect/boarding-pass.strings.txt</code>, <code>travel.csv</code>.</p>
 <h2>1. How the alert queue works</h2>
 <p>Before you triage, learn the program. An alert queue (the triage console of a SOC) takes alerts from many sources, the mail gateway, the proxy, antivirus, sign-in logs and staff who press <strong>Report phishing</strong>, and lines them up for a person to decide.</p>
 <p>Every alert carries the same fields: an <strong>ID</strong>, the <strong>time</strong>, the <strong>rule</strong> that fired, the <strong>host</strong> and <strong>user</strong> it is about, a <strong>detail</strong> line, and the <strong>evidence</strong> files to open next. The queue doesn't decide anything. You give each alert one <strong>disposition</strong>:</p>
@@ -128,10 +128,18 @@ grep -H &#x27;font-size:1px&#x27; *.eml</code></pre>
 <li>&#9744; Which account runs it, and when?</li>
 <li>&#9744; Write the disposition and a note to IT: an encoded command in a scheduled task trips the alert every night</li>
 </ul>
+<p>Now look at the same thing the way the EDR saw it. Open the detection on pms01: who started PowerShell, under which account, and is anything else on pms01 strange? Give it a verdict. Don't isolate pms01 or kill the task: it runs the booking system for all three hotels, and a false positive is not a reason to take it off the network. Then open frontdesk-pc02 and check AL-4107's claim that the file from the USB stick never ran.</p>
+<p><strong>Use the EDR console.</strong></p>
+<ul>
+<li>&#9744; Give the pms01 detection a verdict in the EDR console, and save the response without isolating anything</li>
+<li>&#9744; On frontdesk-pc02: is there any process for Boarding_Pass.pdf.exe?</li>
+</ul>
 <blockquote>
 <p>Hint: PowerShell's -EncodedCommand is Base64 of UTF-16LE text. On Linux, <code>base64 -d</code> decodes it and <code>tr -d '\000'</code> drops the zero bytes UTF-16 puts between letters.</p>
 </blockquote>
-<p><strong>Question:</strong> Which PowerShell command does AL-4106 run? (the cmdlet name)</p>
+<p><strong>Question:</strong> Which PowerShell command does AL-4106 run? (the cmdlet name)
+<strong>Question:</strong> Which program started the encoded PowerShell on pms01? (the file name)
+<strong>Question:</strong> Did Boarding_Pass.pdf.exe run on frontdesk-pc02? (yes or no)</p>
 <pre><code>echo &#x27;QwBvAG0AcAByAGUAcwBzAC0AQQByAGMAaABpAHYAZQAgAC0AUABhAHQAaAAgAEQAOgBcAFAATQBTAFwARQB4AHAAbwByAHQAXAAqACAALQBEAGUAcwB0AGkAbgBhAHQAaQBvAG4AUABhAHQAaAAgAFwAXABuAGEAcwAwADEAXABwAG0AcwAtAGIAYQBjAGsAdQBwAFwAcABtAHMALQAkACgARwBlAHQALQBEAGEAdABlACAALQBGAG8AcgBtAGEAdAAgAHkAeQB5AHkATQBNAGQAZAApAC4AegBpAHAAIAAtAEYAbwByAGMAZQA=&#x27; | base64 -d | tr -d &#x27;\000&#x27;; echo</code></pre>
 <h2>6. A YARA rule for the lure</h2>
 <p>Write a YARA rule that finds the guest-complaint lure in mail, so the mail gateway can catch the next one. Test it on <strong>every</strong> file. The first rule below matches on the phishing domain alone: see what else it catches. The tuned rule needs three things that only the lure email has.</p>

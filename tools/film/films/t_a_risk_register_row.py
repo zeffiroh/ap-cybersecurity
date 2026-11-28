@@ -11,13 +11,13 @@ SELECT asset, left(threat, 34) AS threat, likelihood * impact AS score, coalesce
 FROM 'risk-register-banyan.csv' ORDER BY score DESC;
 """
 
-FIXED = """asset,threat,weakness,likelihood,impact,treatment,control,owner,due
+FIXED_ROWS = '''asset,threat,weakness,likelihood,impact,treatment,control,owner,due
 Fees API,Fake payment confirmation,Webhook isn't signed,5,5,mitigate,Verify the gateway signature and confirm with the gateway,Sana Pillai,2026-12-01
 Fees API,Fee amount changed by the parent,Amount comes from the app,4,4,mitigate,Server looks up the amount,Sana Pillai,2026-12-01
 Admin console,Refund fraud by a stolen staff login,No MFA; one-click refunds,3,5,mitigate,MFA and a second approver for refunds,Kunal Desai,2026-12-01
 Web framework,Exploit of the outdated web framework,Framework is two versions behind,3,5,mitigate,Upgrade and turn on automatic updates,Sana Pillai,2026-12-03
 App logs,Personal data in logs,Full request bodies kept 90 days,4,3,mitigate,Mask personal data and keep logs 30 days,Sana Pillai,2026-12-03
-"""
+'''.splitlines(keepends=True)
 
 scenes = [
  chapter("Opening"),
@@ -37,14 +37,24 @@ scenes = [
  clear,
 
  chapter("2. Build the fixed register"),
- say("Now fix it. Every row gets a treatment, a control, a named owner and a date. The webhook is the worst risk, so the treatment is mitigate, by verifying the payment gateway's signature, owned by Sana Pillai, due the first of December, before launch. Refund fraud is mitigated with multi-factor sign-in and a second approver. And the outdated web framework gets its own row."),
+ say("Now fix it. Every row gets a treatment, a control, a named owner and a date. We write the fixed register one row at a time, worst first."),
  edit("risk-register-fixed.csv"),
- write(FIXED, cps=60),
+ write(FIXED_ROWS[0], cps=60),
+ after("The webhook is the worst risk. The treatment is mitigate: verify the payment gateway's signature, and confirm the payment with the gateway. The owner is Sana Pillai, due the first of December, before launch."),
+ write(FIXED_ROWS[1], cps=60),
+ after("The fee amount row was already good. The server looks up the amount, so the parent can't change it."),
+ write(FIXED_ROWS[2], cps=60),
+ after("Refund fraud is no longer simply accepted. It's mitigated with multi-factor sign-in and a second approver for refunds, owned by Kunal Desai."),
+ write(FIXED_ROWS[3], cps=60),
+ after("The outdated web framework was missing from the first register, so it gets its own row: upgrade it, and turn on automatic updates."),
+ write(FIXED_ROWS[4], cps=60),
+ after("And the logs: mask the personal data, and keep logs for thirty days, not ninety."),
+ write(FIXED_ROWS[5], cps=60),
  save_note(),
  close("note"),
  say("Now run the same check on the fixed file."),
- cmd("sed 's/risk-register-banyan/risk-register-fixed/' check-register.sql | duckdb", 4),
- after("No problems left. Fake payment confirmation, twenty-five. Fee amount changed by the parent, sixteen. Then two at fifteen: refund fraud through a stolen staff login, and an exploit of the outdated web framework. Four high risks. Notice every row now has a named person and a date. And look at treatment. Accept is a real choice, but it belongs to someone senior enough to pay for the consequence."),
+ cmd("sed 's/risk-register-banyan/risk-register-fixed/' check-register.sql | duckdb", 4, cps=30),
+ after("No problems left. Read the scores from the top. Fake payment confirmation, twenty-five. Fee amount changed by the parent, sixteen. Then two at fifteen: refund fraud through a stolen staff login, and an exploit of the outdated web framework. Four high risks. Notice every row now has a named person and a date. And look at treatment. Accept is a real choice, but it belongs to someone senior enough to pay for the consequence."),
  clear,
 
  chapter("Where next"),

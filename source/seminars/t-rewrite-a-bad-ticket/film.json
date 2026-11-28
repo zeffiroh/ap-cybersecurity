@@ -112,6 +112,9 @@
    "cps": 16
   },
   {
+   "after": "Message 4A1F21C02 arrived at 08:51, from kestrel-logistlcs.com. Read that name slowly: it's logistlcs, with an L where the I should be. It went to three mailboxes. Now the proxy log. It keeps times as seconds since 1970, so awk turns them into readable UTC."
+  },
+  {
    "use": "term",
    "at": [
     0.5,
@@ -122,10 +125,10 @@
    ],
    "type": "awk '{ print strftime(\"%H:%M:%S\", $1, 1), $3, $4, $7 }' proxy.log",
    "wait": 3.5,
-   "cps": 16
+   "cps": 30
   },
   {
-   "after": "The proxy log keeps times as seconds since 1970, so awk turns them into readable UTC. Now what ran on the HR PC."
+   "after": "10.20.0.14 is hr-pc07, the HR laptop. It downloads the invoice document at 09:02, then a file called s2.bin a minute later, and then it calls the same server every five minutes. The finance laptop tried the same link at 09:20, and the proxy blocked it. Now what ran on the HR laptop."
   },
   {
    "use": "term",
@@ -141,7 +144,7 @@
    "cps": 16
   },
   {
-   "after": "Word started cmd, which started a hidden PowerShell. That's the fact the ticket was missing."
+   "after": "Word started cmd, which started a hidden PowerShell, which started svchost-upd.exe from the Public folder. And at 09:41 that program maps the shared drive on fs01 and walks it, adding .kestrel-locked to every file. That's ransomware, and it's what the helpdesk meant by files with funny names. None of this is in the ticket."
   },
   {
    "keys": [
@@ -185,9 +188,51 @@
     0.5,
     0.3
    ],
-   "type": "TRIAGE NOTE  AL-2203  Office document with macros opened from the internet\nAnalyst: day shift SOC    Written: 2026-11-02 10:05 UTC    All times UTC\n\nWhat fired\n  09:02:44 UTC  AL-2203 on hr-pc07 (priya.nair): INV-30412.docm enabled macros.\n\nWhat I checked (repeat these)\n  grep 4A1F21C02 mail.log\n  awk with strftime on proxy.log (epoch to UTC)\n  python3 tree.py hr-pc07 (process tree from process.csv)\n\nWhat I found (fact, source)\n  08:51:09  invoice from kestrel-logistlcs.com delivered to 3 mailboxes (mail.log)\n  09:02:31  hr-pc07 downloaded INV-30412.docm, 48 KB (proxy.log)\n  09:02:55  WINWORD started cmd, then hidden PowerShell upd.ps1 (process.csv)\n  09:03:09  hr-pc07 downloaded s2.bin from cdn-update-check.net (proxy.log)\n\nWhat I don't know yet\n  Whether the other two people opened the email. Whether anything left the network.\n\nDisposition\n  ESCALATE. Macro document led to a downloaded program.\n\nNext and owner\n  Incident lead decides containment. SOC owns the queue.\n",
+   "type": "TRIAGE NOTE  AL-2203  Office document with macros opened from the internet\nAnalyst: day shift SOC    Written: 2026-11-02 10:05 UTC    All times UTC\nWhat fired\n  09:02:44 UTC  AL-2203 on hr-pc07 (priya.nair): INV-30412.docm enabled macros.\n",
    "enter": false,
-   "cps": 44
+   "cps": 60
+  },
+  {
+   "after": "What fired: the alert, the host, the user, and the time in UTC."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "What I checked (repeat these)\n  grep 4A1F21C02 mail.log\n  awk with strftime on proxy.log (epoch to UTC)\n  python3 tree.py hr-pc07 (process tree from process.csv)\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "What I checked: the exact searches, so anyone can run them again."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "What I found (fact, source)\n  08:51:09  invoice from kestrel-logistlcs.com delivered to 3 mailboxes (mail.log)\n  09:02:31  hr-pc07 downloaded INV-30412.docm (proxy.log)\n  09:02:55  WINWORD started cmd, then hidden PowerShell upd.ps1, then svchost-upd.exe (process.csv)\n  09:03:09  hr-pc07 downloaded s2.bin from cdn-update-check.net, then HTTPS to it every 5 min (proxy.log)\n  09:20:47  fin-pc02 tried the same link; the proxy blocked it (proxy.log)\n  09:41     svchost-upd.exe mapped \\\\fs01\\shared and renamed files .kestrel-locked (process.csv)\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "What I found: each fact with its time and its source."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "What I don't know yet\n  Whether tomas.reyes opened the email. Whether anything left the network over HTTPS.\nDisposition\n  ESCALATE. Macro document led to a downloaded program and encrypted files on fs01.\nNext and owner\n  Incident lead decides containment of fs01. SOC owns the queue.\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "What I don't know yet, which is never empty. Then the disposition, escalate, and who owns it now."
   },
   {
    "use": "note",
@@ -199,9 +244,6 @@
     "ctrl+s"
    ],
    "wait": 1
-  },
-  {
-   "after": "What fired. What I checked. What I found, each fact with its source. What I don't know yet, never empty. Then the disposition, escalate, and who owns it now."
   },
   {
    "close": "note",

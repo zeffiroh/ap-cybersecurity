@@ -1,0 +1,10 @@
+## 8. Write the pipeline gate
+
+Write the gate for video-api. Today's hardest lesson isn't a finding in a file: it's what the pipeline does with code from strangers.
+
+```tool report
+{"tpl": "policy", "title": "Security policy: the video-api pipeline gate", "text": "# Security policy: the video-api pipeline gate\n\n## Purpose\n\nStop secrets, critical vulnerabilities, unsafe settings and untrusted code from reaching Kitaab's cloud, without blocking ordinary work.\n\n## Scope\n\nEvery pull request, merge and deploy of video-api, the worker and the transcoder, including emergency fixes.\n\n## Roles\n\nDevelopers fix what the gate finds. The platform team owns the gate and the exceptions list. The CTO approves exceptions over 7 days.\n\n## Policy statements\n\n- **Pull requests from outside contributors** run on pull_request with no secrets and a read-only token, and only after a maintainer approves the run. No job checks out a pull request's code while it holds a secret.\n- **Blocks the merge:** any secret in the change (tokens, keys, passwords; ARG and ENV included); critical or high advisories with a fix; Terraform that makes a bucket or database public or opens any port to 0.0.0.0/0.\n- **Blocks the deploy:** an image that runs as root or uses an unpinned or latest base; a manifest without runAsNonRoot and allowPrivilegeEscalation: false; debug settings in any shared environment.\n- **Warns only:** medium and low findings, which go to the register with an owner.\n- CI gets short-lived cloud credentials scoped to one service, only in the deploy job.\n\n## Exceptions\n\nWritten, with an owner, a reason and an end date of at most 30 days. A secret is never an exception, and neither is running untrusted code with secrets.\n\n## Enforcement\n\nThe gate runs in CI and can't be skipped from a branch or a fork.\n\n## Review\n\nEvery quarter, and after any incident the gate didn't stop.\n", "n": 7, "blank": ["text"]}
+```
+
+- [ ] Would today's attack have been stopped? By which line?
+- [ ] Medium and low findings warn, they don't block

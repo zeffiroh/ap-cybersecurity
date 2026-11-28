@@ -15,7 +15,7 @@
 <p class="meta">Practitioner &middot; about 360 min</p>
 <p>Review a new payments feature before it ships: threat-model it with STRIDE and an attack tree, write the design review memo, build the risk register, mark an ISO 27001 Statement of Applicability with evidence, write an audit exception that an auditor will accept, and decide on a vendor.</p>
 <div class="go"><a class="main" href="../../../notebook.html?ref=rb-sem-s10-design-risk-audit&amp;runbook=sem-s10-design-risk-audit">Walkthrough</a><a href="../../../notebook.html?ref=rb-sem-s10-design-risk-audit--guided&amp;runbook=sem-s10-design-risk-audit--guided">Practice</a><a href="../../../notebook.html?ref=rb-sem-s10-design-risk-audit--solo&amp;runbook=sem-s10-design-risk-audit--solo">Solo</a></div>
-<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>audit-finding.txt</code>, <code>controls-evidence.txt</code>, <code>design.md</code>, <code>README.txt</code>, <code>risk-register-banyan.csv</code>, <code>threat-model/attack-tree.txt</code>, <code>threat-model/dataflow.txt</code>, <code>vendor-textbridge.txt</code>.</p>
+<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>audit-finding.txt</code>, <code>controls-evidence.txt</code>, <code>design.md</code>, <code>README.txt</code>, <code>risk-register-banyan.csv</code>, <code>scan/hosts.txt</code>, <code>scan/scan_creds.txt</code>, <code>threat-model/attack-tree.txt</code>, <code>threat-model/dataflow.txt</code>, <code>vendor-textbridge.txt</code>.</p>
 <h2>1. Read the design like a reviewer</h2>
 <p>A design review starts with questions, not tools. Read the design and list, for each part: what data it holds or carries, who can reach it, and what the team has already decided. The "decisions taken" are where most of the risk hides.</p>
 <ul>
@@ -95,7 +95,36 @@ cat design.md</code></pre>
 <p>Hint: Likelihood × impact of 15 or more is high. "Accept" is a real choice, but it belongs to someone senior enough to pay for the consequence.</p>
 </blockquote>
 <p><strong>Question:</strong> How many risks in your register are high (score 15 or more)?</p>
-<h2>6. The Statement of Applicability</h2>
+<h2>6. The scan behind the audit finding</h2>
+<p>Control 8.8 says Banyan scans every week, and audit finding IA-2026-07 says three criticals are overdue. Run this week's scan yourself and decide each finding: <strong>confirmed</strong>, <strong>false positive</strong> (with proof), or <strong>accepted risk</strong>. An accepted risk is a decision a named person signs, with a date to look at it again, and it belongs in the risk register next to the others.</p>
+<p>The asset list and the scan account are in scan/. IT's rule: scans of the office servers run in the evening window, from 22:00.</p>
+<p><strong>Use the Vulnerability scanner.</strong></p>
+<ul>
+<li>&#9744; A credentialed scan in the 22:00 window. Which overdue audit item does the critical finding match?</li>
+<li>&#9744; Mark the critical finding <strong>Confirmed</strong>. Try marking it Accepted risk first and read the warning</li>
+<li>&#9744; Remote Desktop on jump01: the admins reach every server through this one host, on purpose. Mark it <strong>Accepted risk</strong>, owner IT manager (A. Fernandes), review date 2027-02-28, and the reason: RDP is allowed only on the jump host, from the VPN, with MFA</li>
+<li>&#9744; Then open the Risk register below and press <strong>Add from the scanner</strong> (if the button isn't there, reload the page so the register sees the scanner's decision)</li>
+</ul>
+<p><strong>Use the Risk register.</strong></p>
+<blockquote>
+<p>Hint: The scanner gives an accepted risk a likelihood from what it knows (known exploited 5; EPSS of 0.1 or more 3) and an impact from its severity (High 4). Check them: the register is yours, not the scanner's.</p>
+</blockquote>
+<p><strong>Question:</strong> Which check ID on reports01 matches audit item VM-318 (reporting server, remote code execution)?
+<strong>Question:</strong> What score (likelihood × impact) does the register give the accepted Remote Desktop risk?
+<strong>Question:</strong> How many rows does the register have after you add it?</p>
+<details><summary>Model note</summary>
+
+**Weekly scan, 16 November 2026 22:00, credentialed.** 6 hosts, 7 findings: 1 critical, 2 high, 4 medium. A scan at 14:00 warns about db01 (a production database).
+
+- **AV-2001 Log4Shell on reports01 (Critical 10.0, known exploited): confirmed.** This is VM-318. log4j-core 2.14.1 sits in /opt/reports/lib. Accepting it shows a warning: attackers use it now. It goes into exception EX-2026-04 (step 8) only with compensating controls and the CISO's signature.
+- **AV-1203 Remote Desktop on jump01 (High 7.5): accepted risk.** The jump host is the one place RDP is meant to be. Owner A. Fernandes (IT manager), review 28 February 2027, control: RDP only from the VPN, with MFA. In the register: likelihood 3, impact 4, score 12, medium, treatment accept.
+- **Not affected:** AV-1001 on reports01. The scan account read openssh-server 1:8.9p1-3ubuntu0.10, Ubuntu's fixed package (USN-6859-1).
+- **What the scanner can't see:** VM-311 (the admin console's web framework) and VM-322 (VPN firmware). It sees their login pages (AV-1101) and the old nginx (AV-1111), not the flaws. A clean scan isn't a clean bill of health.
+
+The register now has the product team's 4 rows plus the accepted RDP risk: 5 rows, 3 of them high (score 15 or more).
+
+</details>
+<h2>7. The Statement of Applicability</h2>
 <p>An auditor asks: which controls apply, which are in place, and where is the evidence? In the compliance tool, choose ISO/IEC 27001 and mark each control <strong>met</strong>, <strong>partial</strong>, <strong>gap</strong> or <strong>not applicable</strong>, with the evidence from controls-evidence.txt. "Met" without evidence isn't met.</p>
 <p><strong>Use the Compliance gap check.</strong></p>
 <ul>
@@ -108,7 +137,7 @@ cat design.md</code></pre>
 <p>Hint: A Statement of Applicability is about the truth, not the score. An auditor trusts a company that marks its own gaps far more than one that marks everything met.</p>
 </blockquote>
 <p><strong>Question:</strong> How many ISO controls are gaps?</p>
-<h2>7. Write the audit exception</h2>
+<h2>8. Write the audit exception</h2>
 <p>Internal audit found three critical vulnerabilities past the 15-day target. Fixing all three today isn't possible. An <strong>exception</strong> is how a company says "not yet" honestly: what isn't met, why, the risk meanwhile, the <strong>compensating controls</strong>, an owner, an <strong>expiry</strong>, and who approved it. Write it in a Notes cell. A model:</p>
 <details><summary>Model exception</summary>
 
@@ -136,7 +165,7 @@ cat design.md</code></pre>
 <blockquote>
 <p>Hint: An exception without an expiry is a permanent decision dressed up as a temporary one. Auditors reject those.</p>
 </blockquote>
-<h2>8. The vendor file</h2>
+<h2>9. The vendor file</h2>
 <p>TextBridge is cheapest, and the contract isn't signed yet: the best moment to ask for things. Read their answers and write the vendor review. End with a <strong>decision</strong>: approve, approve with conditions, or reject.</p>
 <p><strong>Use the Report builder.</strong></p>
 <ul>
@@ -149,7 +178,7 @@ cat design.md</code></pre>
 <p>Hint: Your own breach clocks (CERT-In six hours; DPDP "without delay") don't stop because the breach happened at a vendor. Their notice period has to fit inside yours.</p>
 </blockquote>
 <p><strong>Question:</strong> How many working days does TextBridge offer for incident notice?</p>
-<h2>9. Hand in</h2>
+<h2>10. Hand in</h2>
 <p>Hand in this notebook. It carries every answer, tool result and report from the steps above.</p>
 <p><strong>Rubric</strong></p>
 <table>
@@ -194,6 +223,7 @@ cat design.md</code></pre>
 <li>&#9744; Threat model and attack tree saved</li>
 <li>&#9744; Design memo written</li>
 <li>&#9744; Risk register checked</li>
+<li>&#9744; Weekly scan decided; the accepted risk added to the register</li>
 <li>&#9744; Statement of Applicability complete</li>
 <li>&#9744; Exception and vendor file written</li>
 <li>&#9744; Press Hand in</li>

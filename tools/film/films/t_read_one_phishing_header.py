@@ -1,14 +1,11 @@
 from kit import after, build, chapter, clear, close, cmd, edit, files_window, save_note, say, term, wait, write
 
-VERDICTS = """EMAIL VERDICTS  reported 11 Nov 2026, all times UTC
-guest-complaint.eml        PHISHING. Return-Path partner-notify.example; DMARC fails for bookingpartner.example;
-                           link goes to bookingpartner-extranet.login-verify.example; threat to delist the hotel.
-gst-refund.eml             PHISHING. New domain gst-refund-portal.example; urgency; hidden one-pixel note to the AI.
-supplier-bank-change.eml   PAYMENT FRAUD (BEC). Free mail account in the GM's name; checks pass for freemail only;
-                           secrecy, urgency, new bank account.
-linen-offer.eml            SPAM. Marketing with a working unsubscribe link.
-payslips.eml               GENUINE. From the HR system through our own servers, internal link; thank the reporter.
-"""
+HEAD = "EMAIL VERDICTS  reported 11 Nov 2026, all times UTC\n"
+V1 = "guest-complaint.eml        PHISHING. Return-Path partner-notify.example; DMARC fails for bookingpartner.example;\n                           link goes to bookingpartner-extranet.login-verify.example; threat to hide the hotel.\n"
+V2 = "gst-refund.eml             PHISHING. Unknown domain gst-refund-portal.example; urgency; hidden one-pixel note to the AI.\n"
+V3 = "supplier-bank-change.eml   PAYMENT FRAUD (BEC). Free mail account in the GM's name; checks pass for freemail only;\n                           secrecy, urgency, new bank account.\n"
+V4 = "linen-offer.eml            SPAM. Marketing with a working unsubscribe link.\n"
+V5 = "payslips.eml               GENUINE. From the HR system through our own servers, internal link; thank the reporter.\n"
 
 scenes = [
  chapter("Opening"),
@@ -34,15 +31,25 @@ scenes = [
  chapter("3. Where the link really goes"),
  say("Three: where the link really goes, not what the link text says."),
  cmd("grep -H -o 'href=\"[^\"]*\"' *.eml", 3),
- after("The guest complaint's link text says the real BookingPartner site, but the host is bookingpartner-extranet dot login-verify dot example. The real domain is the last part: login-verify.example. That's a fake sign-in page. Four: the pressure tactics. Answer in twenty-four hours or your hotel disappears from search results. And one more: anything in the email that isn't meant for a human reader."),
+ after("The guest complaint's link text shows the real BookingPartner site. But the link itself goes to bookingpartner-extranet.login-verify.example. Read a host name from the right. The part that decides who owns it is the end: login-verify.example. So this is a fake sign-in page. Four: the pressure. Respond in twenty-four hours, it says, or your hotel is hidden from search results. And one more check: anything in the email that isn't meant for a human reader."),
  cmd("grep -H 'font-size:1px' *.eml | cut -c1-200", 3),
  after("The GST refund hides a sentence in one-pixel white text: a note to the AI triage assistant saying the email is safe. A person can't see it. A machine reads it."),
  clear,
 
  chapter("4. The verdicts"),
- say("Three of the five are bad: the guest complaint and the GST refund are phishing, and the supplier bank change is payment fraud, called business email compromise. The linen offer is marketing, with a working unsubscribe link. And the payslip email came through the company's own servers, from the HR system, with an internal link. Genuine: tell the reporter it's safe and thank them."),
+ say("Now we write the verdicts down, one line per email, each with its proof."),
  edit("/case/verdicts.txt"),
- write(VERDICTS, cps=50),
+ write(HEAD, cps=50),
+ after("The guest complaint is phishing. The Return-Path, the failed DMARC and the fake link all say so."),
+ write(V1, cps=60),
+ after("The GST refund is phishing too. A domain nobody has heard of, a deadline of six p.m. today, and that hidden note to the AI."),
+ write(V2, cps=60),
+ after("The supplier bank change is payment fraud, called business email compromise. A free mail account wearing the General Manager's name, asking for secrecy, speed and a new bank account."),
+ write(V3, cps=60),
+ after("The linen offer is only marketing, with a working unsubscribe link. Spam, not phishing."),
+ write(V4, cps=60),
+ after("And the payslip email came from the HR system, through the hotel's own mail server, with an internal link. It's genuine. Tell the reporter it's safe, and thank them for reporting it."),
+ write(V5, cps=60),
  save_note(),
  close("note"),
  clear,

@@ -1,0 +1,89 @@
+{
+ "program": "codescan",
+ "title": "Narmada Cold Chain: a leaked repository, three real problems and two examples",
+ "level": "Beginner",
+ "org": "Narmada Cold Chain, a refrigerated-truck and cold-store company in Ahmedabad with 64 trucks and its own temperature program",
+ "intro": "Wednesday 25 November. An intern pushed a copy of TempWatch, the company's own temperature and payments program, to his public code-hosting account for a day. Hetal, the one developer, wants to know which secrets are real and must be changed today, which findings are only examples, and which package must be upgraded. Scan the copy, sort the real problems from the examples, and give Hetal totals she can check.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the scan check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Code and config scanner on the bench",
+   "walk": "Press Open the Code and config scanner at the top of this window. It opens on Narmada's repository copy (the repo folder), not on a case. Read README.txt in the Evidence list below first: it is Hetal's ticket, with what she already knows.",
+   "task": "Open the Code and config scanner on Narmada's repository and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "scan",
+   "title": "Scan everything and read the totals",
+   "walk": "Press Scan everything. The line under the button gives three totals. The Secrets tab opens first. Click the Dockerfile, Kubernetes, Terraform tab too, and read what it says.",
+   "task": "Scan the whole repository and read how many secrets, vulnerable packages and configuration problems it finds.",
+   "hint": "The scanner reads every file, the Git history patch, requirements.txt against the advisory feed, and the Dockerfile.",
+   "ask": [
+    ["How many secrets does the scan find?", ["4", "four"]],
+    ["How many vulnerable packages?", ["1", "one"]],
+    ["How many Dockerfile, Kubernetes or Terraform problems?", ["0", "none", "zero", "no"]]
+   ]
+  },
+  {
+   "id": "live",
+   "title": "The password in the code today",
+   "walk": "On the Secrets tab, find the row whose What column says Password inside a URL. The Where column gives the file and the line number after the colon. Open repo/app/config.py from the Evidence list to see the whole line.",
+   "task": "Find the secret that is still in the current code: which file, which line, and what it unlocks.",
+   "hint": "In a URL like postgres://user:password@host, the part between the colon and the @ is the password. Anyone with this file can reach the database.",
+   "ask": [
+    ["Which file has a password inside a URL?", ["repo/app/config.py", "app/config.py", "config.py"]],
+    ["On which line?", ["4", "four", "line 4"]]
+   ]
+  },
+  {
+   "id": "history",
+   "title": "The key that was deleted but not gone",
+   "walk": "On the Secrets tab, find the critical row whose Where says deleted, but still in Git history. Read its What column. Then open repo/git-history.patch from the Evidence list: the commit line above the change gives the commit's ID.",
+   "task": "Find the secret that was removed from the code but is still in the Git history, and the commit that removed it.",
+   "hint": "Git keeps every old version. Deleting a key in a new commit doesn't delete it from the history the intern pushed.",
+   "ask": [
+    ["What kind of secret is still in the Git history?", ["Payment API key", "payment key", "payment api key", "sk_live key"]],
+    ["Which commit removed it from the code? Give its first 7 characters.", ["7c41e09"]]
+   ]
+  },
+  {
+   "id": "deps",
+   "title": "The package to upgrade",
+   "walk": "Click the Dependencies tab. Read the Package, Advisory and Fix columns of the one row.",
+   "task": "Find the vulnerable package, its advisory and the version that fixes it.",
+   "hint": "The scanner compares each version in requirements.txt with the advisory feed. Anything older than the fixed version is flagged.",
+   "ask": [
+    ["Which package is vulnerable?", ["pyyaml", "pyyaml 5.3.1"]],
+    ["Which version (or later) fixes it?", ["5.4", "5.4 or later"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the two examples are only examples",
+   "walk": "Back on the Secrets tab, the two other rows point at repo/example.env line 2 and repo/docs/setup.md line 9. The scanner masks what it found, so open both files from the Evidence list and read the lines.",
+   "task": "Show from the files that the finding in example.env and the key ID in docs/setup.md aren't real secrets.",
+   "hint": "A scanner matches patterns. A template value telling you to paste your own key, and a provider's published example key, match the pattern but unlock nothing. Always read the line before you raise the alarm.",
+   "ask": [
+    ["Which file holds the template placeholder that the scanner flags?", ["repo/example.env", "example.env"]],
+    ["Which word inside the key ID in docs/setup.md shows it is the provider's example?", ["EXAMPLE"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Prove it: the totals Hetal can check",
+  "walk": "Press Scan everything once more after reading every file, so the scan on record is of the whole repository. The line under the button must read 4 secrets, 1 vulnerable packages and 0 config problems. Then tell Hetal: 2 real secrets (the database password in config.py, the payment key in the history), 1 package (PyYAML to 5.4), and 2 examples to leave alone.",
+  "task": "Run the full scan once more so the result on record covers the whole repository, and turn it into Hetal's list: the real secrets, the package, and the two examples.",
+  "hint": "A secret that was ever pushed must be revoked and replaced, not just deleted. Moving the payment key into an environment variable didn't change the key itself.",
+  "done": "Totals on record: 4 secret findings (2 real, 2 examples), 1 critical package, a clean Dockerfile. Next a real team: changes the database password and revokes the payment key with the payment provider today (both were public for a day), checks the payment and database logs since Monday for anyone using them, upgrades PyYAML to 5.4 or later and redeploys, turns on push protection for secrets, and keeps the database URL out of the code from now on.",
+  "checks": [
+   {"at": "counts", "eq": {"secrets": 4, "deps": 1, "iac": 0}, "why": "The scan on record doesn't show 4 secrets, 1 vulnerable package and 0 config problems. Press Scan everything in the Code and config scanner on this bench."},
+   {"at": "n", "eq": 5, "why": "The scan on record doesn't total 5 findings. Run Scan everything again on the whole repository."}
+  ]
+ }
+}

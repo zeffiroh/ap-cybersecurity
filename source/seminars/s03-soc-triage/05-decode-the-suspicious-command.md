@@ -9,6 +9,19 @@ AL-4106 is an encoded PowerShell command on pms01, the server that runs the hote
 - [ ] Which account runs it, and when?
 - [ ] Write the disposition and a note to IT: an encoded command in a scheduled task trips the alert every night
 
+Now look at the same thing the way the EDR saw it. Open the detection on pms01: who started PowerShell, under which account, and is anything else on pms01 strange? Give it a verdict. Don't isolate pms01 or kill the task: it runs the booking system for all three hotels, and a false positive is not a reason to take it off the network. Then open frontdesk-pc02 and check AL-4107's claim that the file from the USB stick never ran.
+
+```tool edr
+{"isolate": [], "kill": [], "quarantine": [], "verdicts": {"pms01|7342": "fp"}, "n": 1, "blank": ["isolate", "kill", "quarantine", "verdicts"]}
+```
+
+- [ ] Give the pms01 detection a verdict in the EDR console, and save the response without isolating anything
+- [ ] On frontdesk-pc02: is there any process for Boarding_Pass.pdf.exe?
+
 > Hint: PowerShell's -EncodedCommand is Base64 of UTF-16LE text. On Linux, `base64 -d` decodes it and `tr -d '\000'` drops the zero bytes UTF-16 puts between letters.
 
 ?> Which PowerShell command does AL-4106 run? (the cmdlet name) :: Compress-Archive
+
+?> Which program started the encoded PowerShell on pms01? (the file name) :: svchost.exe
+
+?> Did Boarding_Pass.pdf.exe run on frontdesk-pc02? (yes or no) :: no

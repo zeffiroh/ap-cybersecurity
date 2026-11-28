@@ -378,10 +378,10 @@
    ],
    "type": "grep -v '^#' zeek/conn.log | awk -F'\\t' '{print $3, \"->\", $5\":\"$6, $8}' | sort | uniq -c | sort -rn",
    "wait": 3,
-   "cps": 16
+   "cps": 34
   },
   {
-   "after": "Ten SSH connections from the attacker. Ten from appt01 to 10.30.2.33 on port 445, which is Windows file sharing, with NTLM sign-in. And the downloads and beacons to 203.0.113.77. An appointments server has no business opening a reception PC's files. Only those ten:"
+   "after": "Ten SSH connections from the attacker. Ten from appt01 to 10.30.2.33 on port 445, which is Windows file sharing, with NTLM sign-in. And the downloads and beacons to 203.0.113.77. An appointments server has no business opening a reception PC's files. So now we print only those ten, with the connection state and the bytes."
   },
   {
    "use": "term",
@@ -394,10 +394,10 @@
    ],
    "type": "grep -v '^#' zeek/conn.log | awk -F'\\t' '$5==\"10.30.2.33\" {print $1, $3, $6, $12, $11}'",
    "wait": 3,
-   "cps": 16
+   "cps": 34
   },
   {
-   "after": "Nine short connections that end in a reset: failed attempts. Then one that completes, carrying more than five megabytes."
+   "after": "Nine short connections, five seconds apart, that end in a reset, R S T O: failed attempts. Then one that completes normally, S F, carrying more than five megabytes."
   },
   {
    "keys": [
@@ -420,8 +420,11 @@
     "ctrl+u"
    ],
    "type": "jq -r 'select(.Data.IpAddress==\"10.30.1.20\") | [.TimeCreated[11:19], .EventID, .Data.TargetUserName // \"\", .Data.LogonType // \"\", .Data.ShareName // \"\", .Data.RelativeTargetName // \"\"] | @tsv' eventlogs/Security.jsonl",
-   "wait": 3.5,
-   "cps": 16
+   "wait": 3,
+   "cps": 45
+  },
+  {
+   "after": "The columns are the time, the event ID, the account, the logon type, the share and the file."
   },
   {
    "after": "Nine failures for frontdesk, then a successful network logon at 01:34:02, the Scans share opened, and six patient files read, one every nine seconds: scans, a referral and a lab report. That's personal health data leaving the clinic."
@@ -463,8 +466,11 @@
     "ctrl+u"
    ],
    "type": "mkdir -p /tmp/ids && suricata -r capture.pcap -S ~/ids/local.rules -l /tmp/ids -k none --set stream.midstream=true --set vars.address-groups.HOME_NET='[10.30.0.0/16]' 2>&1 | tail -n 2",
-   "wait": 8,
-   "cps": 16
+   "wait": 3,
+   "cps": 45
+  },
+  {
+   "after": "Suricata reads all eighty-seven packets in the capture and checks each one against our two rules. It writes any alerts to a file called fast.log."
   },
   {
    "use": "term",
@@ -477,7 +483,7 @@
    ],
    "type": "sed 's/^[^ ]* *//' /tmp/ids/fast.log | cut -c1-150",
    "wait": 3,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Five alerts: both downloads and all three beacons. And nothing on the portal, the backup or the database. Each rule has a weakness worth writing down. A new server name beats rule two, so the timing is the more lasting sign. And an attacker can change the User-Agent, but a server that rarely needs Wget or curl makes rule one worth keeping."
@@ -506,14 +512,56 @@
    "settle": 1.5
   },
   {
+   "after": "The top says the host, the date and the time zone, and what started the work: the IDS alert at 01:20:11."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "HOST TRIAGE NOTE  appt01 (10.30.1.20)   6 Nov 2026, all times UTC\nStarted by: IDS alert 01:20:11 \"possible script download by Wget\"\n\nChecked (repeat these): grep 'Failed password|Accepted|sudo' auth.log; cat crontab.txt;\n  grep -E 'sysmon|\\.m\\.sh' ps.txt; tshark -Y http.request; zeek conn.log; rcp-pc03 Security log\n\nFacts (source)\n  until 01:19   50 failed SSH passwords, 46 from 198.51.100.23, 16 of them for vendor (auth.log)\n  01:19:44      vendor logged in with a password from 198.51.100.23 (auth.log)\n  01:20:10      sudo wget m.sh from cdn.patch-relay.example (auth.log, capture)\n  01:20:31      m.sh fetched a.bin with curl, saved /usr/local/bin/.sysmon-agent, added cron */10 (m.sh, crontab)\n  01:21 to 01:41  TLS to cdn.patch-relay.example every 600 s (capture, conn.log)\n  01:33 to 01:34  9 failed then 1 good network logon as frontdesk on rcp-pc03; 6 scans read (Security log)\nNot known yet: what a.bin does; whether the vendor password is used elsewhere; what else left via 443.\nDisposition: TRUE POSITIVE. Escalated. Next: isolate appt01, reset vendor and frontdesk passwords.\n",
+   "type": "HOST TRIAGE NOTE  appt01 (10.30.1.20)   6 Nov 2026, all times UTC\nStarted by: IDS alert 01:20:11 \"possible script download by Wget\"\n\n",
    "enter": false,
-   "cps": 40
+   "cps": 60
+  },
+  {
+   "after": "Then what we checked, as commands, so anyone can repeat them."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "Checked (repeat these): grep 'Failed password|Accepted|sudo' auth.log; cat crontab.txt;\n  grep -E 'sysmon|\\.m\\.sh' ps.txt; tshark -Y http.request; zeek conn.log; rcp-pc03 Security log\n\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "The facts, in time order, each with its source in brackets."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "Facts (source)\n  until 01:19   50 failed SSH passwords, 46 from 198.51.100.23, 16 of them for vendor (auth.log)\n  01:19:44      vendor logged in with a password from 198.51.100.23 (auth.log)\n  01:20:10      sudo wget m.sh from cdn.patch-relay.example (auth.log, capture)\n  01:20:31      m.sh fetched a.bin with curl, saved /usr/local/bin/.sysmon-agent, added cron */10 (m.sh, crontab)\n  01:21 to 01:41  TLS to cdn.patch-relay.example every 600 s (capture, conn.log)\n  01:33 to 01:34  9 failed then 1 good network logon as frontdesk on rcp-pc03; 6 scans read (Security log)\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "What we don't know yet, and the disposition: a true positive, escalated, with the next steps."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "Not known yet: what a.bin does; whether the vendor password is used elsewhere; what else left via 443.\nDisposition: TRUE POSITIVE. Escalated. Next: isolate appt01, reset vendor and frontdesk passwords.\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",

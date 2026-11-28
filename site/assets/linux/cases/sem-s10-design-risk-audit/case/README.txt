@@ -7,3 +7,5 @@ risk-register-banyan.csv        the product team's first try at a risk register
 controls-evidence.txt           what the company can show an auditor today
 audit-finding.txt               an open internal audit finding
 vendor-textbridge.txt           the SMS vendor's questionnaire answers
+scan/hosts.txt                  the asset list of Banyan's office and cloud servers, for the Vulnerability scanner
+scan/scan_creds.txt             where the svc-scan account can sign in (credentialed scans). Scan window: from 22:00.

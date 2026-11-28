@@ -1,6 +1,6 @@
 # Lecture script: Design, risk and audit
 
-Seminar 10 · about 360 minutes of lab work · about 19 minutes of narration
+Seminar 10 · about 360 minutes of lab work · about 22 minutes of narration
 
 This is what `python tools/teach.py demo s10-design-risk-audit` plays and captions, word for word, and what the voice studio
 (`python tools/teach.py voice s10-design-risk-audit`) shows you to read. Edit the words in seminar.json, then run
@@ -60,7 +60,17 @@ The first register has four rows and seven things to fix. The fake webhook score
 
 On screen: the step text, the risk tool with the model answer.
 
-## 6. The Statement of Applicability
+## 6. The scan behind the audit finding
+
+Step six: the scan behind the audit finding. Control 8.8 says Banyan scans every week, and the audit finding says three criticals are overdue. So run this week's scan yourself. The asset list and the scan account are in the scan folder, and IT's rule is that office servers are scanned in the evening, from 22:00. Choose the credentialed scan, set the window, and press Scan. Then every finding gets a decision: confirmed, false positive with proof, or accepted risk. An accepted risk isn't a shrug. It's a decision with a named owner and a date to look at it again, and it goes into the risk register next to everything else.
+
+*After it runs:*
+
+Try 14:00 first and the scanner warns you: db01 is a production database. In the window: six hosts, seven findings. One critical, and it's known to be exploited: AV-2001, Log4Shell, on reports01. The scan account found log4j-core 2.14.1 in the reports application's library folder. That's audit item VM-318, the reporting server with remote code execution. Try marking it accepted risk, and read the warning: attackers use this one now. It's confirmed, and it belongs in the exception with real compensating controls, not in a quiet acceptance. Now jump01: Remote Desktop reachable, high, 7.5. Here, acceptance is the right call. The admins reach every server through this one host on purpose, and the check itself says it can be accepted for the jump host only. Owner A. Fernandes, the IT manager. Review date the twenty-eighth of February 2027. And the reason: RDP only from the VPN, with MFA. Then the risk register, and Add from the scanner. The row joins the product team's four: likelihood 3 from the lab's EPSS figure, impact 4 because it's high, score 12, medium, treatment accept, with the owner and the date. Two more things to notice. OpenSSH on reports01 is listed as not affected: the scan account read Ubuntu's fixed package. And the scanner never mentions VM-311 or VM-322. It sees the admin console's and the VPN's login pages, not the flaws inside them. A clean scan isn't a clean bill of health. Answer the questions: AV-2001, twelve, and five.
+
+On screen: the step text, the vulnscan, risk tools with the model answer.
+
+## 7. The Statement of Applicability
 
 Step six: the Statement of Applicability. An ISO 27001 auditor asks three things: which controls apply, which are in place, and where's the evidence? The Statement of Applicability is the answer, control by control. In the compliance tool choose ISO 27001 and mark each of the twenty controls met, partly, gap or not applicable, with the evidence from controls-evidence.txt. The rule to remember: met without evidence isn't met.
 
@@ -70,7 +80,7 @@ The tool says forty-eight per cent met, counting partly as half: three met, thir
 
 On screen: the step text, the compliance tool with the model answer.
 
-## 7. Write the audit exception
+## 8. Write the audit exception
 
 Step seven: write the audit exception. Internal audit raised finding IA-2026-07 on the tenth of November. Three critical vulnerabilities are past the fifteen-day target, and fixing all three today isn't possible. An exception is how a company says not yet, honestly. It states what isn't met, why, the risk in the meantime, the compensating controls, an owner, an expiry, and who approved it. Compensating controls are the things you do instead, while the real fix waits. Write it in a Notes cell.
 
@@ -80,7 +90,7 @@ Read audit-finding.txt first. VM-311, the admin console's outdated web framework
 
 On screen: the step text.
 
-## 8. The vendor file
+## 9. The vendor file
 
 Step eight: the vendor file. TextBridge is the cheapest SMS vendor, twenty-two per cent below the next quote, and the contract isn't signed yet. That's the moment you have leverage. We read their questionnaire answers, received on the eleventh of November, and write the vendor review in the report builder. It must end in a decision: approve, approve with conditions, or reject.
 
@@ -90,7 +100,7 @@ Start with the data. TextBridge gets parents' mobile numbers and the receipt tex
 
 On screen: the step text, the report tool with the model answer.
 
-## 9. Hand in
+## 10. Hand in
 
 Step nine: hand in. The notebook carries everything you've done: the threat model, the attack tree, the memo, the risk register, the Statement of Applicability, the exception and the vendor file. Check the list, then press Hand in.
 
@@ -113,9 +123,10 @@ That's a design review that changes the design. The threat model found the unsig
 5:58 3. The attack tree: the cheapest way in
 7:40 4. Write the design review memo
 9:46 5. Build the risk register
-11:58 6. The Statement of Applicability
-14:10 7. Write the audit exception
-16:20 8. The vendor file
-18:39 9. Hand in
-19:12 Wrap-up
+11:58 6. The scan behind the audit finding
+14:32 7. The Statement of Applicability
+16:44 8. Write the audit exception
+18:54 9. The vendor file
+21:12 10. Hand in
+21:46 Wrap-up
 ```

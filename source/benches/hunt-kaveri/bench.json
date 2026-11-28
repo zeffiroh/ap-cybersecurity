@@ -1,0 +1,90 @@
+{
+ "program": "hunt",
+ "title": "Kaveri Vani: did someone leave a cron job on the news server?",
+ "level": "Beginner",
+ "org": "Kaveri Vani, a Kannada news website in Mysuru with one Debian server (cms01), editors who sign in over the office VPN",
+ "intro": "Thursday 26 November, 07:05. The news site felt slow overnight and the 02:30 backup took twice as long. Nothing is broken, so the IT partner wants a hunt, not a panic: start from one hypothesis, test it in the SSH, cron and DNS logs, write down every search, and end with a verdict. The internet's password-guessing bots and the newsroom's own scheduled jobs are in the same logs; don't mistake them for the attacker.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to type and where to look, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the hunt check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Threat hunt on the bench",
+   "walk": "Press Open the Threat hunt at the top of this window. It opens on Kaveri Vani's logs, not on a case: the note at the top right says 4 files. Read README.txt in the Evidence list below first. It lists the newsroom's own scheduled jobs and how editors sign in.",
+   "task": "Open Threat hunt on Kaveri Vani's logs and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "cron",
+   "title": "Write the hypothesis and search the cron log",
+   "walk": "In Hypothesis type: If an attacker kept access to cms01, a cron job would start a script from an odd folder such as /tmp or /var/tmp. In ATT&CK technique type T1053.003 (Scheduled Task/Job: Cron). Set File to logs/cron.log, type CMD in Search and press Search: the message counts the jobs that ran. Press Log this search. Then search the same file for /tmp/ and read the script name in the matching lines. Log that search too, with a note.",
+   "task": "Write a hypothesis about persistence through cron, then search the cron log: count every job that ran, and find any job that runs from a folder README.txt doesn't list.",
+   "hint": "Every line with CMD is one scheduled job starting. The newsroom's own scripts live in /opt/kaveri/bin; anything in /tmp or /var/tmp is worth a closer look, and a folder name starting with a dot is hidden from a plain ls.",
+   "ask": [
+    ["How many scheduled jobs (CMD lines) ran on cms01 between midnight and 03:00?", ["24", "twenty-four", "twenty four"]],
+    ["Which script runs from an odd folder? Give its full path.", ["/var/tmp/.k/sync.sh"]]
+   ]
+  },
+  {
+   "id": "who",
+   "title": "When did the job appear, and who added it?",
+   "walk": "Read the first /var/tmp/.k/sync.sh line: its time is the first run, and the name in brackets is the account whose crontab runs it. Then search logs/cron.log for crontab: someone edited that account's crontab a few minutes earlier. To see who, set File to logs/auth.log, search for crontab and read the sudo line: the name after sudo: is the person. Log both searches.",
+   "task": "Find when the odd job first ran, whose crontab runs it, and which user edited that crontab with sudo.",
+   "hint": "sudo lines in auth.log say who ran a command as root, and the exact command. crontab -u NAME -e edits another account's scheduled jobs.",
+   "ask": [
+    ["At what time did sync.sh first run?", ["01:20", "01:20:01", "1:20"]],
+    ["Whose crontab runs it?", ["www-data"]],
+    ["Which user edited that crontab with sudo?", ["deepa"]]
+   ]
+  },
+  {
+   "id": "in",
+   "title": "How did that user get in?",
+   "walk": "With File on logs/auth.log, search for Accepted. Three sign-ins worked. README.txt says editors come in over the VPN (10.8.0.x) with SSH keys. Find the one that doesn't fit: read its address and the word after Accepted.",
+   "task": "Find the sign-in that doesn't fit the way editors sign in, its address, and how it proved who it was.",
+   "hint": "'Accepted publickey' means an SSH key; 'Accepted password' means someone typed (or had) the password. A night editor signing in from outside the VPN at 01:12 is the odd one out.",
+   "ask": [
+    ["From which IP address did deepa sign in at 01:12?", ["203.0.113.140"]],
+    ["Did that sign-in use a key or a password?", ["password", "a password"]]
+   ]
+  },
+  {
+   "id": "out",
+   "title": "What does sync.sh talk to?",
+   "walk": "Set File to logs/dns.log and search for 01:20. The one line is a name cms01 looked up three seconds after sync.sh first ran. Now search the same file for that name and count the lines. Log the search. Compare with README.txt: it isn't the CDN or the backup box.",
+   "task": "Find the outside name cms01 looks up just after each sync.sh run, and how many times it did.",
+   "hint": "A job that runs every 10 minutes and looks up the same outside name each time is calling home. The newsroom's own jobs only talk to api.kaveri-cdn.example, backup.kaveri-vani.example and the certificate authority.",
+   "ask": [
+    ["Which outside domain does cms01 look up after each sync.sh run?", ["paste-drop.example"]],
+    ["How many times did cms01 look it up?", ["10", "ten"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Rule out the noise",
+   "walk": "Search logs/auth.log for Failed password and count the lines. Compare their addresses with the three Accepted lines from the earlier step: none of them got in. Then search logs/cron.log for sitemap: the job that runs every 15 minutes is the newsroom's own, from /opt/kaveri/bin, as README.txt says.",
+   "task": "Show that the failed passwords from internet bots and the newsroom's own frequent cron job are not part of the attack.",
+   "hint": "Failed guesses from bots are noise as long as none of their addresses ever appears with Accepted. A busy job is fine when it is in the run book and runs from your own folder.",
+   "ask": [
+    ["How many Failed password lines are in auth.log?", ["11", "eleven"]],
+    ["Which of the newsroom's own scripts runs every 15 minutes?", ["build-sitemap.sh", "/opt/kaveri/bin/build-sitemap.sh"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: finish the hunt with a verdict",
+  "walk": "Check the top of the program: the hypothesis is filled in and ATT&CK technique says T1053.003 (capital T, exactly like that). You need at least one logged search in each of logs/cron.log, logs/auth.log and logs/dns.log, each with File set to that log (not All files). Set Result to Confirmed: found the activity. In What you concluded write two sentences, for example: A cron job for www-data runs /var/tmp/.k/sync.sh every 10 minutes from 01:20, added by deepa's account after a password sign-in from 203.0.113.140. Each run looks up paste-drop.example. Press Finish the hunt.",
+  "task": "Finish the hunt: a hypothesis, the cron technique ID, logged searches in the cron, SSH and DNS logs (each with its file chosen), the right verdict and a short conclusion.",
+  "hint": "A hunt's write-up has to let someone else repeat it, so each logged search names its file. 'Confirmed' means you found the activity the hypothesis predicted.",
+  "done": "Proved: the hypothesis is confirmed, with searches someone else can repeat in all three logs. Next for Kaveri Vani: hand the hunt to incident response; take a copy of /var/tmp/.k before anything is deleted; remove the www-data cron line and the folder; lock deepa's account, reset her password and ask her (by phone) whether the 01:12 sign-in was her; turn off password sign-in for SSH so only keys over the VPN work; block 203.0.113.140 and paste-drop.example; and find out what sync.sh sent, because a news site's unpublished stories and reader data may have left the building.",
+  "checks": [
+   {"at": "verdict", "eq": "confirmed", "why": "The result should be Confirmed: the cron log shows the job the hypothesis predicted."},
+   {"at": "attack", "eq": "T1053.003", "why": "ATT&CK technique should be T1053.003 (Scheduled Task/Job: Cron), typed exactly like that with a capital T."},
+   {"at": "files", "has": ["logs/cron.log", "logs/auth.log", "logs/dns.log"], "why": "Log at least one search in each of logs/cron.log, logs/auth.log and logs/dns.log, with File set to that log, so the hunt can be repeated."}
+  ]
+ }
+}

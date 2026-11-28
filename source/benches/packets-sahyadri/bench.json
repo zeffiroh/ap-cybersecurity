@@ -1,0 +1,91 @@
+{
+ "program": "packets",
+ "title": "Sahyadri Bank: a teller PC that phones home, and two busy decoys",
+ "level": "Beginner",
+ "org": "Sahyadri Nagari Sahakari Bank, an urban co-operative bank in Kolhapur, head office with 6 computers",
+ "intro": "Thursday 26 November, 17:52. The bank's core banking provider saw one of the teller PCs reach an address it does not know. Sunil in IT mirrored the head office switch for 10 minutes and saved capture.pcap. Find what is really wrong, tell it apart from the bank's normal traffic, and build the filter the bank will use to watch for it.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the filter check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Packet viewer on the bench",
+   "walk": "Press Open the Packet viewer at the top of this window. It opens capture.pcap from this bench, not from a case. Read README.txt in the Evidence list below first: it lists the bank's computers and the outside addresses it expects.",
+   "task": "Open the Packet viewer on Sahyadri's capture and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "read",
+   "title": "Get the size of the capture",
+   "walk": "The grey line at the top right of the Packet viewer shows the capture's title and how many packets it holds. Then click the HTTP tab: the Hosts table lists every web server that got a request.",
+   "task": "Find how many packets the capture holds, and how many different web servers got plain HTTP requests.",
+   "hint": "The packet count is next to the capture's title. On the HTTP tab, the first table has one row per web server.",
+   "ask": [
+    ["How many packets are in the capture?", ["249"]],
+    ["How many different web servers got HTTP requests?", ["2", "two"]]
+   ]
+  },
+  {
+   "id": "beacon",
+   "title": "Find the PC that phones home",
+   "walk": "On the HTTP tab, read the Requests table. Every request to update.kolhapur-cloud.example comes from the same Client address. Look at the Time column: subtract one request's time from the next one's. Count the rows for that host.",
+   "task": "Find which PC keeps asking update.kolhapur-cloud.example for something, how often, and how many times in these 10 minutes.",
+   "hint": "Malware that waits for orders asks its server at a fixed interval. This is called beaconing. README.txt says which outside servers the bank expects; this one is not in the list.",
+   "ask": [
+    ["Which address sends the requests to update.kolhapur-cloud.example?", ["10.72.2.31", "teller-03"]],
+    ["How many seconds pass between one request and the next?", ["60", "60 seconds", "1 minute", "one minute"]],
+    ["How many requests does it make in the capture?", ["10", "ten"]]
+   ]
+  },
+  {
+   "id": "dns",
+   "title": "Spot data leaving through DNS",
+   "walk": "Click the DNS tab. Under Names asked for, most names are short. Find the long, random-looking names. Then type dns.qry.name contains \"t.kolhapur-cloud\" in the Display filter box and press Apply. Read the Type column on the DNS tab and the count under the filter box.",
+   "task": "Find the long, random-looking DNS names, the record type they ask for, and how many packets carry them.",
+   "hint": "A DNS name can carry about 60 letters in each label. Malware can hide stolen data in those letters and send it out as lookups, because DNS is almost never blocked.",
+   "ask": [
+    ["Which record type do the long names ask for?", ["TXT"]],
+    ["How many packets show with the filter dns.qry.name contains \"t.kolhapur-cloud\"?", ["36", "thirty-six"]]
+   ]
+  },
+  {
+   "id": "telnet",
+   "title": "Read a router login in plain text",
+   "walk": "Type telnet in the Display filter box and press Apply. Click any packet, then press Follow this stream under its layers. The stream shows each line the router and the PC sent, in order.",
+   "task": "Someone signed in to the router with a protocol the bank switched off in March. Find the account and the password it sent.",
+   "hint": "Telnet sends every key you type as plain text, passwords included. Anyone who can see the traffic can read them. README.txt says the bank's policy for managing routers.",
+   "ask": [
+    ["Which user name signed in to the router?", ["branchadmin"]],
+    ["Which password crossed the network in plain text?", ["Sahyadri@123"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the two busy decoys are normal",
+   "walk": "Press Clear, then click Conversations. The IPv4 table is sorted by bytes, biggest first: read the outside address in the top row and find it in README.txt. Then on the HTTP tab, read the URI of the requests from KavachAV-Updater.",
+   "task": "Show that the biggest conversation and the second 'update' download are traffic the bank expects.",
+   "hint": "Big and busy is not the same as bad. Check each outside address against README.txt, and compare the program and the file it fetches with what the ticket says.",
+   "ask": [
+    ["Which outside address is in the top row of Conversations?", ["198.51.100.20", "cbs.sahakar-asp.example"]],
+    ["Which file does the antivirus updater download?", ["daily.cvd", "/defs/daily.cvd"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: one filter that shows the whole attack and nothing else",
+  "walk": "Type this in the Display filter box and press Apply: ip.addr == 203.0.113.66 || dns.qry.name contains \"kolhapur-cloud\" || tcp.port == 23. It keeps every packet to or from the beacon's server, every DNS packet for the kolhapur-cloud names, and every packet of the Telnet session. The bank's core banking and antivirus traffic stay out. The check reads the filter you applied last.",
+  "task": "Apply one display filter that shows every packet of the three problems (the beacon with its handshakes and replies, the DNS lookups for kolhapur-cloud names, the Telnet session) and none of the bank's normal traffic.",
+  "hint": "Join the three parts with || (or). Filter on the beacon server's address, not only on its HTTP requests, so the handshakes and replies are included. tcp.port == 23 catches the whole Telnet session, the opening and closing packets too.",
+  "done": "That filter is the bank's watch list. Next in a real bank: take TELLER-03 off the network but leave it switched on for the forensic copy, block update.kolhapur-cloud.example and 203.0.113.66 at the router and the DNS server, change branchadmin's password and switch Telnet off again (SSH only), and work out from the DNS names what data left. Tell RBI straight away, as its cyber security framework for co-operative banks asks, and report to CERT-In within 6 hours of noticing.",
+  "checks": [
+   {"at": "file", "eq": "capture.pcap", "why": "The filter wasn't applied to capture.pcap."},
+   {"at": "n", "eq": 89, "why": "The filter doesn't show exactly the 89 packets of the three problems. Check you include the beacon's handshakes and replies, every kolhapur-cloud DNS packet and the whole Telnet session."},
+   {"at": "nos", "has": ["19", "20", "21", "22", "23", "24", "45", "46", "47", "48", "60", "61", "62", "63", "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "93", "94", "95", "96", "106", "107", "108", "109", "130", "131", "132", "133", "134", "135", "136", "137", "138", "139", "140", "141", "142", "143", "144", "145", "146", "147", "148", "149", "150", "151", "152", "153", "154", "155", "156", "157", "158", "159", "160", "161", "162", "163", "164", "165", "166", "167", "168", "169", "188", "189", "190", "191", "221", "222", "223", "224", "237", "238", "239", "240", "246", "247", "248", "249"], "why": "Some packets of the attack are missing: the beacon's handshakes or replies, a kolhapur-cloud DNS packet, or part of the Telnet session."},
+   {"at": "nos", "only": ["19", "20", "21", "22", "23", "24", "45", "46", "47", "48", "60", "61", "62", "63", "82", "83", "84", "85", "86", "87", "88", "89", "90", "91", "92", "93", "94", "95", "96", "106", "107", "108", "109", "130", "131", "132", "133", "134", "135", "136", "137", "138", "139", "140", "141", "142", "143", "144", "145", "146", "147", "148", "149", "150", "151", "152", "153", "154", "155", "156", "157", "158", "159", "160", "161", "162", "163", "164", "165", "166", "167", "168", "169", "188", "189", "190", "191", "221", "222", "223", "224", "237", "238", "239", "240", "246", "247", "248", "249"], "why": "The filter also shows normal traffic: the core banking TLS, the antivirus update, ordinary DNS or NTP. Narrow it to the three problems."}
+  ]
+ }
+}

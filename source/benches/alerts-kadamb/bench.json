@@ -1,0 +1,80 @@
+{
+ "program": "alerts",
+ "title": "Kadamb Hospital: a vendor's VPN account, a new admin on the X-ray server and two decoys",
+ "level": "Beginner",
+ "org": "Kadamb Hospital, a 60-bed hospital in Bhopal, three IT staff and a night alert queue",
+ "intro": "Wednesday 25 November, 07:00. You take over the alert queue from the night. Seven alerts are waiting, none triaged. Some are one attack on the X-ray server, some are the hospital's own jobs and a broken rule. Give every alert the right disposition and escalate only what the incident lead must act on before the 09:00 OPD.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the triage check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Alert queue on the bench",
+   "walk": "Press Open the Alert queue at the top of this window. It opens on Kadamb's own queue, alerts-night.json. Read README.txt in the Evidence list below first: it explains each disposition.",
+   "task": "Open the Alert queue on Kadamb's night queue and read the handover (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "read",
+   "title": "Read the queue, worst first",
+   "walk": "In the Alert queue, leave Show on All. The note at the top right counts the alerts. The list is sorted worst first: click the top row, the critical one, and read its card: the Host row and the detail say which server sent the data and how much.",
+   "task": "Count the alerts, and find which server the critical alert is about and how much data left it.",
+   "hint": "The card on the right shows every field of the alert you click: time, host, user, source, destination and what the rule saw.",
+   "ask": [
+    ["How many alerts are in the night queue?", ["7", "seven"]],
+    ["Which server is the critical alert about?", ["pacs01"]],
+    ["How much data did it send out?", ["2.4 gb", "2.4gb", "2.4"]]
+   ]
+  },
+  {
+   "id": "chain",
+   "title": "Follow the attack back to the start",
+   "walk": "Click the high alert VPN sign-in after many failures. Its card gives the account and the Source address. Open vendors.txt in the Evidence list and compare the address and the time with the vendor's usual ones. Then click the high alert New local administrator added: its detail names the new account. Look at the User of the critical upload alert: it is the same account.",
+   "task": "Find which account got into the VPN, from where, and the name of the administrator account it then made on pacs01.",
+   "hint": "A sign-in that succeeds right after dozens of failures, from a new address, outside the vendor's window, on an account without MFA, is a guessed password until proved otherwise.",
+   "ask": [
+    ["Which account signed in to the VPN after the failures?", ["radiology.vendor"]],
+    ["From which internet address?", ["198.51.100.77"]],
+    ["What is the new administrator account on pacs01 called?", ["pacs.support2"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Check the two that look bad but aren't",
+   "walk": "Click the high alert Encoded PowerShell command on his01. Read its User and detail, then the 01:00 job in runbook.txt. Then click the medium alert Sign-in from a new country and compare it with travel.csv.",
+   "task": "Show that the encoded PowerShell on his01 and dr.mehra's sign-in from abroad are expected, from the run book and the travel register.",
+   "hint": "Benign means the rule saw something real, but it is a known, approved job or person. Prove it from a second source, not from the alert alone.",
+   "ask": [
+    ["Which account runs the 01:00 encoded PowerShell on his01?", ["svc.hisbackup"]],
+    ["In which city is Dr Mehra, according to the travel register?", ["singapore"]]
+   ]
+  },
+  {
+   "id": "rule",
+   "title": "Catch the rule that fired wrongly",
+   "walk": "Click the low alert Known malware hash on a file on nurse-pc03. Read how big the file is, then read FN-2211 in runbook.txt.",
+   "task": "Work out why the malware-hash alert on nurse-pc03 is not malware.",
+   "hint": "A hash identifies exact file contents. Every empty file has the same hash, so a threat list that holds the empty-file hash matches thousands of harmless files.",
+   "ask": [
+    ["How big is the file the hash rule matched?", ["0 bytes", "0", "zero", "zero bytes", "0 byte", "empty"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: a triaged queue the incident lead can act on",
+  "walk": "In the Alert queue, click each alert and set its Disposition, with one line in Why: AL-7101, AL-7102, AL-7104 and AL-7106 as True positive: escalate (one attack: a guessed vendor password, a new admin on pacs01, 2.4 GB sent out). AL-7103 and AL-7105 as Benign: expected activity (the nightly backup; Dr Mehra in Singapore with MFA). AL-7107 as False positive (the empty-file hash). Set Show to Not triaged to check nothing is left, write the Notes for the next shift, then press Finish triage.",
+  "task": "Give all 7 alerts a disposition, escalate the four that are one attack and nothing else, mark the two known jobs and people as benign and the broken rule as a false positive, then press Finish triage.",
+  "hint": "Escalate is for what someone must act on now. The failed sign-ins are part of the same attack as the sign-in that followed them. Benign and false positive are different: benign means the rule was right about a harmless thing; false positive means the rule was wrong.",
+  "done": "Triaged and escalated. Next in a real hospital team: disable radiology.vendor and pacs.support2 now, disconnect pacs01 from the internet (not from the wards: doctors still need the images), block 198.51.100.77 and 203.0.113.140, ring Radiant Imaging on the number in the register to confirm it wasn't them, treat the 2.4 GB of scans as a possible patient data breach and report it to CERT-In within 6 hours, and end exception VE-03: vendor VPN accounts get MFA.",
+  "checks": [
+   {"at": "d", "eq": {"AL-7101": "escalate", "AL-7102": "escalate", "AL-7104": "escalate", "AL-7106": "escalate"}, "why": "Not every part of the attack is escalated: the failed VPN sign-ins and the sign-in after them, the new administrator on pacs01, and the 2.4 GB upload."},
+   {"at": "d", "eq": {"AL-7103": "benign", "AL-7105": "benign"}, "why": "The 01:00 backup on his01 and Dr Mehra's sign-in from Singapore are expected: the rule saw something real but approved. Mark them Benign: expected activity."},
+   {"at": "d", "eq": {"AL-7107": "false"}, "why": "The malware-hash alert on nurse-pc03 fired wrongly: the file is empty and the hash is the empty-file hash. Mark it False positive."},
+   {"at": "n", "eq": 4, "why": "Exactly four alerts should be escalated, the four parts of the attack. Escalating the known jobs sends the incident lead chasing nothing."}
+  ]
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "program": "sql",
+ "title": "Chandan Tutorials: refunds to a stranger's UPI ID, a late-night sign-in and two decoys",
+ "level": "Beginner",
+ "org": "Chandan Tutorials, a coaching centre in Patna for Classes 9 to 12, 600 students, fees paid by UPI through a fee app",
+ "intro": "Tuesday 24 November. Parents are getting 'refund issued' messages for refunds they never asked for and never received. The director has exported last week's payments, refunds, staff sign-ins and the app's audit log. Every file is a table in SQL over logs. Join them, find out where the money went and who sent it, tell the real refunds from the stolen ones, and write the check the centre will run every night.",
+ "levels": {
+  "walk": "Walkthrough: every step gives you the query to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not the query. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the query check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open SQL over logs on the bench",
+   "walk": "Press Open SQL over logs at the top of this window. It opens on Chandan's four exports, not on a case. Read README.txt in the Evidence list below first: it says how a refund should work.",
+   "task": "Open SQL over logs on Chandan's evidence and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "tables",
+   "title": "Meet the tables",
+   "walk": "Read the grey note at the top: it says how many tables there are. The list on the left gives each table's name, its number of rows and its columns. Click a table or column name to put it into the query box. Run: SELECT * FROM refunds",
+   "task": "Find how many tables the program made, and how many refunds there were last week.",
+   "hint": "Each file becomes one table: refunds.csv is the table refunds, staff-logins.csv is staff_logins.",
+   "ask": [
+    ["How many tables are there? (Don't count events, which joins them all.)", ["4", "four"]],
+    ["How many refunds are in the refunds table?", ["11", "eleven"]]
+   ]
+  },
+  {
+   "id": "join",
+   "title": "Join each refund to the payment it refunds",
+   "walk": "Run: SELECT r.refund_id, r.amount, p.payer_vpa, r.refund_vpa, r.staff FROM refunds r JOIN payments p ON r.txn_id = p.txn_id WHERE r.refund_vpa <> p.payer_vpa. Count the rows and read the refund_vpa column. Then add up the money: SELECT r.refund_vpa, count(*) AS n, sum(r.amount) AS total FROM refunds r JOIN payments p ON r.txn_id = p.txn_id WHERE r.refund_vpa <> p.payer_vpa GROUP BY r.refund_vpa",
+   "task": "Join refunds to payments on txn_id and find the refunds that went to a different UPI ID from the one that paid. How many, to which UPI ID, how much in all, and which staff account sent them?",
+   "hint": "JOIN ... ON r.txn_id = p.txn_id puts each refund next to its payment. <> means 'is not equal to'. sum() adds a column up.",
+   "ask": [
+    ["How many refunds went to a UPI ID that didn't pay?", ["6", "six"]],
+    ["Which UPI ID got them?", ["rk.quickcash@exbank"]],
+    ["How many rupees went there in all?", ["21200", "21,200", "Rs 21200", "Rs 21,200", "₹21,200", "₹21200"]],
+    ["Which staff account issued them?", ["desk2"]]
+   ]
+  },
+  {
+   "id": "signin",
+   "title": "Find where desk2 really was",
+   "walk": "Run: SELECT time, user, src_ip, result, device FROM staff_logins WHERE user = 'desk2' ORDER BY time DESC. The top rows are the night of the refunds: read the src_ip. Then run: SELECT * FROM app_audit WHERE user = 'desk2' and read what desk2 did after the refunds.",
+   "task": "Find the address desk2 signed in from on the night of the refunds, and how many student records were exported from desk2's account that night.",
+   "hint": "The front desk PCs are 10.0.5.11 and 10.0.5.12, used from 9 am to 6 pm. Three failed tries and then a success from somewhere else, at night, means someone else had the password.",
+   "ask": [
+    ["From which address did desk2 sign in on the night of the refunds?", ["203.0.113.66"]],
+    ["How many student records were exported from desk2's account that night?", ["412"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the two decoys are normal",
+   "walk": "Run: SELECT refund_id, amount, reason, staff, approved_by FROM refunds ORDER BY amount DESC LIMIT 3. The biggest refund is not one of the six: read who approved it and compare with README.txt. Then run: SELECT src_ip, user, count(*) AS n FROM staff_logins GROUP BY src_ip, user ORDER BY n DESC. One outside address signs in every night: read its user and compare with README.txt.",
+   "task": "The biggest refund of the week, and an account that signs in from outside every night, are both normal. Show which ones they are.",
+   "hint": "Big is not the same as wrong: check where the money went and who approved it. An outside sign-in is normal when the contract says so, at the same time every night.",
+   "ask": [
+    ["What is the ID of the biggest refund of the week?", ["R-105", "r105", "r-105"]],
+    ["Which account signs in every night from 198.51.100.40?", ["svc-sync"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: the nightly refund check",
+  "walk": "Write the query the director will run every night, and run it last: SELECT r.refund_id, r.amount, p.payer_vpa, r.refund_vpa, r.staff FROM refunds r JOIN payments p ON r.txn_id = p.txn_id WHERE r.refund_vpa <> p.payer_vpa. Keep the column refund_id. It must list the six stolen refunds and nothing else: not the director's Rs 18,000 refund, and not desk2's two real refunds from earlier in the week. The bench checks the last query you ran.",
+  "task": "Write and run a query that lists every refund paid to a different UPI ID from the one that paid, with a refund_id column. It must return the six stolen refunds and none of the real ones. Run it last.",
+  "hint": "Don't filter on the staff account or the date: next time it will be someone else, another night. Compare each refund with its own payment.",
+  "done": "The nightly check works. Next in real life: ask the bank and the UPI app to freeze rk.quickcash@exbank and report it on the national cybercrime portal (cybercrime.gov.in) or helpline 1930, report the account takeover and the data export to CERT-In within six hours, change desk2's password and turn on two-step sign-in for every staff account, turn the refund alert emails back on, make the app refund only to the paying UPI ID, and tell the 412 families their details were taken.",
+  "checks": [
+   {"at": "n", "eq": 6, "why": "The last query doesn't return exactly six rows. There were six stolen refunds."},
+   {"at": "files", "has": ["refunds.csv", "payments.csv"], "why": "The last query doesn't use both the refunds and the payments tables. Only joining them shows a refund going somewhere the money didn't come from."},
+   {"at": ["values", "refund_id"], "has": ["R-106", "R-107", "R-108", "R-109", "R-110", "R-111"], "why": "The query's refund_id column doesn't list all six stolen refunds (R-106 to R-111)."},
+   {"at": ["values", "refund_id"], "lacks": ["R-101", "R-102", "R-103", "R-104", "R-105"], "why": "The query lists a real refund. Compare each refund's UPI ID with its own payment's UPI ID, not the staff account, the amount or the date."}
+  ]
+ }
+}

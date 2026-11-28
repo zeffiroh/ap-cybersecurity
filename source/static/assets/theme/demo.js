@@ -67,12 +67,42 @@
     });
     return go;
   }
+  var H = null;
+  function hands() {
+    if (!H) H = global.AayatCursor.init({ speed: function () { return speed; }, paused: function () { return paused; }, skipping: function () { return skip; } });
+    return H;
+  }
   function focus(el) {
     if (!el) return Promise.resolve();
     document.querySelectorAll(".dm-on").forEach(function (x) { x.classList.remove("dm-on"); });
     el.classList.add("dm-on");
     el.scrollIntoView({ behavior: "smooth", block: "center" });
-    return sleep(900);
+    return sleep(300).then(function () { return hands().to(el.querySelector("h2, h3, .tl-head, label, [data-run]") || el); }).then(function () { return sleep(200); });
+  }
+  function moves(g, list) {
+    var go = Promise.resolve(), root = g.cells[g.cells.length - 1].parentNode;
+    (list || []).forEach(function (m) {
+      go = go.then(function () {
+        if (skip) return;
+        if (m.say) return say(m.title || "", m.say);
+        if (m.wait) return sleep(m.wait);
+        var scopeEl = m["in"] ? (g.cells.map(function (c) { return c.querySelector(m["in"]); }).filter(Boolean)[0] || document.querySelector(m["in"])) : root;
+        var sel = m.click || m.dbl || m.right || m.pick || m.drag || m.scroll || m.point || m.sel || m.type && "input, textarea";
+        var end = Date.now() + (m.timeout || 20000);
+        return new Promise(function (ok, bad) {
+          (function poll() {
+            var el = hands().query(scopeEl, { sel: sel, text: m.text, nth: m.nth });
+            if (el) { ok(el); return; }
+            if (Date.now() > end) { bad(new Error("Couldn't find " + sel + (m.text ? " with \"" + m.text + "\"" : ""))); return; }
+            setTimeout(poll, 200);
+          })();
+        }).then(function (el) {
+          if (m.type) return hands().type(el, m.type).then(function () { return hands().enter(el); });
+          return hands().act(el, m, scopeEl);
+        }).then(function () { return sleep(m.pause || 1200); });
+      });
+    });
+    return go;
   }
   function waitFor(test, ms) {
     return new Promise(function (ok) {
@@ -83,8 +113,7 @@
   function runCell(cell) {
     var b = cell.querySelector("[data-run]");
     if (!b) return Promise.resolve();
-    return focus(cell).then(function () {
-      b.click();
+    return focus(cell).then(function () { return hands().click(b); }).then(function () {
       var out = function () { var o = cell.querySelector(".nb-out, pre[class*=out], [class*=out]"); return o && o.textContent.trim(); };
       return waitFor(function () { var t = out(); return t && !/^(Running|Starting)/.test(t); }, 90000);
     }).then(function () {
@@ -96,9 +125,8 @@
   function runTool(el) {
     return focus(el).then(function () {
       var b = el.querySelector(".tl-acts .btn.dark") || el.querySelector(".tl-acts .btn");
-      if (b && !b.disabled) b.click();
-      return sleep(3500);
-    });
+      return b && !b.disabled ? hands().click(b) : null;
+    }).then(function () { return sleep(3500); });
   }
   function groups() {
     var cells = Array.prototype.slice.call(document.querySelectorAll("#nb-cells .nb-cell")), out = [], cur = null;
@@ -120,12 +148,13 @@
         log.push({ start: now(), end: now(), text: "", chapter: title });
         var st = (S.steps || [])[g.n - 1] || "", before = typeof st === "string" ? st : (st.say || st.before || ""), after = typeof st === "string" ? "" : (st.after || "");
         var lastSeen = g.head;
+        var own = typeof st === "object" && st["do"];
         return focus(g.head).then(function () { return say(title, before); }).then(function () {
-          var chain = Promise.resolve();
+          var chain = own ? moves(g, st["do"]) : Promise.resolve();
           g.cells.forEach(function (c) {
             chain = chain.then(function () {
               if (skip) return;
-              var tools = Array.prototype.slice.call(c.querySelectorAll(".tool-step")), t = Promise.resolve();
+              var tools = own ? [] : Array.prototype.slice.call(c.querySelectorAll(".tool-step")), t = Promise.resolve();
               tools.forEach(function (el) { lastSeen = el; t = t.then(function () { return skip ? null : runTool(el); }); });
               if (c.querySelector("[data-run]")) lastSeen = c;
               return t.then(function () { return skip ? null : runCell(c); });

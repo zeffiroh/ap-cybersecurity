@@ -12,14 +12,17 @@
   var LOCAL_KEEP = 50;
 
   var SKILL_META = {
-    "1.A": { name: "Identify Concepts", color: "#3b82f6" },
-    "1.B": { name: "Identify Adversary Types", color: "#6366f1" },
-    "1.C": { name: "Explain Mechanisms", color: "#8b5cf6" },
-    "1.D": { name: "Determine / Document Risks", color: "#a855f7" },
-    "2.A": { name: "Apply Security Controls", color: "#06b6d4" },
-    "2.B": { name: "Implement Controls", color: "#0891b2" },
-    "3.A": { name: "Evaluate Security Posture", color: "#10b981" },
-    "3.B": { name: "Analyze Incidents", color: "#14b8a6" }
+    "1.A": { name: "Identify cybersecurity concepts", color: "#3b82f6" },
+    "1.C": { name: "Evaluate risk impacts", color: "#6366f1" },
+    "1.D": { name: "Document risks", color: "#8b5cf6" },
+    "2.A": { name: "Identify security controls", color: "#06b6d4" },
+    "2.B": { name: "Determine layered security controls", color: "#0891b2" },
+    "2.C": { name: "Evaluate risk-management strategies", color: "#0e7490" },
+    "2.D": { name: "Implement mitigations", color: "#155e75" },
+    "3.A": { name: "Identify detection methods", color: "#10b981" },
+    "3.B": { name: "Determine detection strategies", color: "#14b8a6" },
+    "3.C": { name: "Evaluate detection methods", color: "#059669" },
+    "3.D": { name: "Detect and classify cyberattacks", color: "#0f766e" }
   };
 
   var BASE = (function () {

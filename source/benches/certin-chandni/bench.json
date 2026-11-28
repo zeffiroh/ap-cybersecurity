@@ -1,0 +1,83 @@
+{
+ "program": "certin",
+ "title": "Chandni Handlooms: a stolen customer list, a 6-hour clock and a fake CERT-In email",
+ "level": "Beginner",
+ "org": "Chandni Handlooms Pvt Ltd, an online saree seller in Varanasi, 1 cloud web shop, about 2,400 customer accounts",
+ "intro": "Wednesday 25 November, 09:52 in Varanasi. Overnight someone used SQL injection on the online shop's product page, read out the whole customer list and got into the admin panel. As a company, Chandni must report it to CERT-In within 6 hours of noticing. Work out the right times in UTC, pick the right incident type, file a report the program accepts, and don't fall for what arrives in the inbox afterwards.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to look and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the filing check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open CERT-In filing on the bench",
+   "walk": "Press Open the CERT-In filing and inbox at the top of this window. It opens on Chandni's case file, certin-chandni.json. Then read README.txt, alerts.txt and access.log in the Evidence list below.",
+   "task": "Open CERT-In filing and inbox on Chandni's case and read the ticket, the alerts and the access log.",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "clock",
+   "title": "When did the 6 hours start?",
+   "walk": "Read alerts.txt. The CPU alert on 24 Nov was the backup, so it isn't the incident. The first sure sign is the web firewall's SQL injection alert, read by Imran at 09:35 IST. Take away 5 hours 30 minutes to get UTC. Then add 6 hours to the UTC time and turn it back into Varanasi time: the program's Notification clocks table shows the CERT-In due time in UTC to check yourself.",
+   "task": "Find the moment Chandni first knew of the incident, in Indian time and in UTC, and the time the CERT-In report is due in Varanasi.",
+   "hint": "The CERT-In Directions say 6 hours from noticing the incident or being told about it, not from when the attack began. IST is UTC+5:30.",
+   "ask": [
+    ["At what time (IST) did Chandni first know for sure?", ["09:35", "9:35", "09:35 ist", "9:35 am", "09.35"]],
+    ["What is that time in UTC, as the form wants it?", ["04:05", "2026-11-25 04:05", "4:05", "04:05 utc", "2026-11-25 04:05 utc"]],
+    ["By what time in Varanasi (IST) must the report reach CERT-In?", ["15:35", "3:35 pm", "15:35 ist", "3:35pm", "15.35"]]
+   ]
+  },
+  {
+   "id": "what",
+   "title": "What happened, from the access log",
+   "walk": "Open access.log. All times are IST (+0530). Find the first request from 198.51.100.77: that is when the attack started; take away 5:30 for UTC. Its user agent names the attack tool. Then find the large UNION SELECT that read the customers table, and what the same address downloaded from /admin after signing in.",
+   "task": "From access.log, find when the attack started in UTC, the tool it used, and what the attacker took from the admin panel.",
+   "hint": "sqlmap is a free tool that finds and uses SQL injection. A user agent is easy to fake, but here it matches the requests.",
+   "ask": [
+    ["When did the attack start, in UTC? Give date and time.", ["2026-11-24 20:02", "2026-11-24 20:02:04", "24 nov 20:02", "24 november 20:02", "2026-11-24 20:02 utc"]],
+    ["Which tool does the attacker's user agent name?", ["sqlmap", "sqlmap/1.8.11"]],
+    ["What did the attacker download from the admin panel?", ["orders", "the orders file", "orders csv", "orders file", "/admin/orders?export=csv", "the orders", "orders export"]]
+   ]
+  },
+  {
+   "id": "type",
+   "title": "Pick the type and the personal data answer",
+   "walk": "Open the Type of incident list in the program's form. It follows Annexure I of the Directions. Customers' names, phones, emails and addresses were read out: pick the type for that. Then answer the personal data question. Watch the Notification clocks table: when personal data is Yes, a second clock for the Data Protection Board appears.",
+   "task": "Choose the incident type that fits a customer list read out of a web shop, and decide whether personal data is affected.",
+   "hint": "Annexure I has 20 types. More than one can fit; pick the one a CERT-In analyst would sort it under first.",
+   "ask": [
+    ["Which incident type fits best?", ["Data breach", "data breach (xi)", "xi", "xi. data breach"]],
+    ["Is personal data affected? Yes or no.", ["yes", "y"]],
+    ["Which other clock appears when personal data is Yes? Name the body.", ["Data Protection Board", "the data protection board", "data protection board of india", "dpb", "dpbi"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Two things that are not what they look like",
+   "walk": "In alerts.txt, read how Imran closed the CPU alert on 24 Nov. Then, once you have filed (Fix and prove, below), press Advance the clock 1 hour. Three emails arrive in the Inbox. One says it is from CERT-In but asks for passwords: read its From line carefully.",
+   "task": "Show that the CPU alert isn't the incident, and find the email that pretends to be CERT-In.",
+   "hint": "CERT-In's real address is on cert-in.org.in. No incident team ever needs your passwords: it asks for logs.",
+   "ask": [
+    ["What caused the CPU alert on 24 Nov at 22:10 IST?", ["backup", "the nightly backup", "nightly backup", "the backup", "22:00 backup", "the 22:00 backup job"]],
+    ["Which address sent the email asking for the database password?", ["helpdesk@cert-in-gov.example"]],
+    ["What is CERT-In's real address for incident reports?", ["incident@cert-in.org.in"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: file a report CERT-In will accept, in time",
+  "walk": "Fill every field. Your name, role, email, phone and organisation are in README.txt. Sector: E-commerce. When it started: 2026-11-24 20:02. When you noticed it: 2026-11-25 04:05. Type: Data breach. Affected systems: shop01, the online shop shop.chandnihandlooms.example (Ubuntu 24.04, nginx, PHP, MariaDB). What happened: SQL injection on /product?id= read out all 2,412 customer rows (name, phone, email, address); the attacker then signed in to the admin panel and downloaded the orders file. Indicators: 198.51.100.77 and the user agent sqlmap/1.8.11. Actions: blocked 198.51.100.77, web firewall in block mode, product page fixed, admin passwords reset, logs kept. Personal data: Yes. Filing time: 2026-11-25 05:30. Press Check and file. If it says what to fix, fix it and press Check and file again.",
+  "task": "Fill in the CERT-In form for Chandni with UTC times and file it. The program must accept it with nothing to fix: detection time from the evidence, filed within 6 hours, the right type, personal data Yes, and the system, the attack, the customers, the attacker's address and your actions all named.",
+  "hint": "The program checks the same things a CERT-In analyst would look for first. Times are UTC: IST minus 5 hours 30 minutes. A filing time after 10:05 UTC is late.",
+  "done": "Filed in time with a report CERT-In can act on. Next in real life: never answer the fake 'CERT-In Helpdesk' email, and forward it to incident@cert-in.org.in quoting your reference; send CERT-In the logs they asked for and keep all logs for 180 days (direction (iv)); tell the affected customers without delay what was taken and to watch for scam calls quoting their orders; prepare the Data Protection Board report (DPDP Rules 2025, rule 7, once it is in force 18 months after the Rules were notified in November 2025); stop storing passwords as MD5; and update CERT-In when you know more.",
+  "checks": [
+   {"at": "file", "eq": "certin-chandni.json", "why": "Pick Chandni's case, certin-chandni.json, in the Case list."},
+   {"at": "n", "eq": 0, "why": "The program still lists things to fix. Read the red message under the buttons, fix each one, and press Check and file again."},
+   {"at": "form", "eq": {"personal": "yes"}, "why": "Personal data: the customers' names, phones, emails and addresses were read out. The answer is Yes."},
+   {"at": "form", "eq": {"type": "Data breach"}, "why": "Type of incident: a customer list read out of the shop's database is a Data breach (Annexure I, item xi)."}
+  ]
+ }
+}

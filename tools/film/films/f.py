@@ -82,19 +82,41 @@ TEMPORARY CHANGES TO REVIEW
   hr-pc07 unplugged since 09:52 UTC. Do not reconnect before IR says so.
 """
 
+def sections(text):
+    out, cur, prev = [], "", ""
+    for line in text.splitlines(keepends=True):
+        top = line.strip() and not line.startswith(" ")
+        if cur and top and (not prev.strip() or prev.startswith(" ")):
+            out.append(cur)
+            cur = ""
+        cur += line
+        prev = line
+    out.append(cur)
+    return out
+
+
+def talk_and_type(text, lines, cps=60):
+    parts = sections(text) if isinstance(text, str) else text
+    assert len(parts) == len(lines), (len(parts), len(lines))
+    out = []
+    for line, part in zip(lines, parts):
+        out += [after(line), write(part, cps=cps)]
+    return out
+
+
 scenes = [
  chapter("Opening"),
  files_window(),
  say("Welcome to Evidence, notes and handoffs, the free foundation seminar. Here's a confession about this job. Most of the work in a security team isn't hacking, and it isn't clever tools. It's writing things down so the next person can act. A ticket goes from the helpdesk to the SOC. An alert goes from the SOC to the incident lead. The night shift hands over to the morning shift. Every one of those handoffs is a moment where an attack can slip through, because the note was vague, or had no times, or mixed up facts with guesses."),
  {"point": [0.45, 0.3], "in": "files", "secs": 1.0},
- say("This is the case folder from Kestrel Logistics, a freight company, on Monday the second of November 2026. A fake invoice turned into ransomware, and the helpdesk ticket about it is one nobody can use. Over the next twenty minutes we rewrite it three ways: as a triage note, as an escalation, and as a shift handover. Everything you'll see is real software on a real Linux machine: the terminal, a little Python, and a plain text editor."),
+ say("This is the case folder from Kestrel Logistics, a freight company, on Monday the second of November 2026. A fake invoice turned into ransomware, and the helpdesk ticket about it is one nobody can use. In this video we rewrite it three ways: as a triage note, as an escalation, and as a shift handover. Everything you'll see is real software on a real Linux machine: the terminal, a little Python, and a plain text editor."),
  close("files"),
  term,
 
  chapter("1. A ticket nobody can act on"),
  say("Step one: a ticket nobody can act on. All the times in this case are in UTC. India is five and a half hours ahead, so 09:00 UTC is half past two in the afternoon in India. Keep that in mind, because mixing time zones is the most common mistake in incident notes. First, the helpdesk ticket."),
  cmd("cat ticket-88213.txt", 3),
- after("Read it as the next person would: someone who wasn't there and has to decide what to do in the next five minutes. Probably spam. Maybe virus. Will check later. Files have funny names, not sure if related. Every line is a guess, nothing says where it came from, and the most important fact, files on a share being renamed, is buried in the middle. Now last night's handover."),
+ after("Read it as the next person would: someone who wasn't there and has to decide what to do in the next five minutes. Probably spam. Maybe virus. Will check later. Files have funny names, not sure if related. Apart from the first line, which the system wrote, every line is a guess. Nothing says where it came from, and the most important fact, files on a share being renamed, is buried in the middle. Now last night's handover."),
  cmd("cat handover-night.txt", 3),
  after("All quiet. Couple of alerts, nothing major. Someone on VPN from Singapore, didn't check. No alert numbers, no times, nothing anyone could follow up. Today we replace both of these with notes that work."),
  clear,
@@ -125,9 +147,16 @@ scenes = [
  say("Step four: write the triage note for alert AL-2203, the macro document alert. On the course site, the report builder checks each section as you type. Here we write it in a plain text editor, which is how most teams start. Three rules make notes useful. One time zone for everything, written every single time. Facts say where you saw them, and guesses go in their own section, called what I don't know yet. And write what you ran, so the next person can repeat it without asking you."),
  cmd("mkdir -p notes && ls", 1),
  edit("notes/triage-AL-2203.txt"),
- write(TRIAGE, cps=34),
+ *talk_and_type(TRIAGE, [
+  "The top line names the alert, and the next says who wrote it, when, and in which time zone.",
+  "What fired: the alert ID, the host, the user, and the time in UTC.",
+  "What I checked, as commands anyone can run again.",
+  "What I found: one fact per line, each with its time, and its source in brackets.",
+  "What I don't know yet, kept apart from the facts. It's never empty.",
+  "The disposition, true positive, with one sentence of reasons.",
+  "And the next step, with an owner.",
+ ]),
  save_note(),
- after("Look at the shape. What fired, with the alert ID and the time in UTC. What I checked, as commands anyone can rerun. What I found, one fact per line, each with its source in brackets. What I don't know yet, kept apart. A disposition, true positive, with one sentence of reasons. And the next step with an owner."),
  close("note"),
  clear,
 
@@ -136,12 +165,20 @@ scenes = [
  cmd("grep -c kestrel-locked share_listing.txt", 2),
  cmd("grep -E 'Directory|locked' share_listing.txt | cut -c1-70", 3),
  after("Ten files: six in HR, between 09:41 and 09:42, and four in Finance, between 09:47 and 09:50. Ops is still untouched. Now we fingerprint the evidence, so we can prove later that nobody changed it. sha256sum prints a hash for every file, and we save the list with the notes."),
- cmd("sha256sum *.txt *.log *.csv *.eml *.json | tee notes/evidence-hashes.txt", 3),
- after("An escalation is read in about ten seconds, often by someone who has just been woken up. So the first line is the ask: what you need, from whom, and by when. Then the severity and the one fact that decided it, what you know, what you don't, the impact, what you did, and where the evidence is. And one thing beginners forget: say what you have not done."),
+ cmd("sha256sum *.txt *.log *.csv *.eml *.json | tee notes/evidence-hashes.txt", 3, cps=30),
+ after("An escalation is read in about ten seconds, often by someone who has just been woken up. So we write it in that order."),
  edit("notes/escalation.txt"),
- write(ESCALATION, cps=34),
+ *talk_and_type(ESCALATION, [
+  "The first line is the ask: what you need, from whom, and by when.",
+  "Then the severity, and the one fact that decided it.",
+  "What we know.",
+  "What we don't know.",
+  "The impact, in business words.",
+  "What we did.",
+  "And one thing beginners forget: what we have not done. That line tells the incident lead the evidence is still clean, and that they can still choose how to collect it.",
+  "And where the evidence is.",
+ ]),
  save_note(),
- after("We have not changed anything on the host. That one line tells the incident lead the evidence is still clean, and that they can still choose how to collect it."),
  close("note"),
  clear,
 
@@ -150,18 +187,30 @@ scenes = [
  cmd("jq -r '.[] | [.id, .time[11:19], .severity, .host, .rule] | @tsv' alerts.json | column -t -s $'\\t'", 3.5),
  after("Six of them belong to the incident: the lookalike email, the macro, the scheduled task, the download, the new local administrator called support_svc, and the mass rename on the file server. Three are ordinary noise: the Singapore sign-in is the company's own VPN exit, the antivirus update retried and worked, and the print job is just a print job. And AL-2207 is new: failed logons for support_svc from 198.51.100.140 at 09:59. That's the beacon address from the proxy log. The attacker is still trying to get back in."),
  edit("notes/dispositions.txt"),
- write(DISPOSITIONS, cps=36),
+ *talk_and_type([DISPOSITIONS.splitlines(keepends=True)[i] for i in (0, 1)] + ["".join(DISPOSITIONS.splitlines(keepends=True)[2:6]), "".join(DISPOSITIONS.splitlines(keepends=True)[6:8]), "".join(DISPOSITIONS.splitlines(keepends=True)[8:])], [
+  "One line each. The invoice email: true positive, linked to the incident.",
+  "The Singapore sign-in: closed, benign, because that's the company's own VPN exit.",
+  "The macro, the scheduled task, the download and the new admin account: all part of the incident.",
+  "The antivirus retry and the print job: closed, benign. Closing the noise matters as much as escalating the attack. The next shift won't waste an hour chasing a printer.",
+  "The encryption itself. And AL-2207 stays open, with an action: block that address.",
+ ]),
  save_note(),
- after("Closing the noise matters as much as escalating the attack. The next shift won't waste an hour chasing a printer."),
  close("note"),
  clear,
 
  chapter("7. Write the shift handover"),
- say("Step seven: the shift handover. We replace last night's all quiet with a note that leaves nothing behind. Every open item by ID, with the next step and who owns it. What we closed, one line each. What the next shift should watch for. Who we called and when. And any temporary change, like a block, that someone must review or undo later."),
+ say("Step seven: the shift handover. We replace last night's all quiet with a note that leaves nothing behind."),
  edit("notes/handover.txt"),
- write(HANDOVER, cps=34),
+ *talk_and_type(HANDOVER, [
+  "Who it's from, who it's for, and the time, in UTC.",
+  "Every open item by its ID, with the next step and who owns it.",
+  "What we closed, one line each.",
+  "What the next shift should watch for.",
+  "Who we called, and when.",
+  "And any temporary change, like a block, that someone must review or undo later.",
+ ]),
  save_note(),
- after("Compare it with the note we started with. Someone who wasn't here today can pick this up at two o'clock and know exactly what's open, what to watch, and what to undo."),
+ after("Compare it with the note we started with. Someone who wasn't here today can pick this up at 14:00 UTC and know exactly what's open, what to watch, and what to undo."),
  close("note"),
  clear,
 

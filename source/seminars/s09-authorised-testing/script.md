@@ -1,6 +1,6 @@
 # Lecture script: Authorised testing: web, APIs and findings that get fixed
 
-Seminar 9 · about 360 minutes of lab work · about 18 minutes of narration
+Seminar 9 · about 360 minutes of lab work · about 19 minutes of narration
 
 This is what `python tools/teach.py demo s09-authorised-testing` plays and captions, word for word, and what the voice studio
 (`python tools/teach.py voice s09-authorised-testing`) shows you to read. Edit the words in seminar.json, then run
@@ -22,13 +22,13 @@ On screen: the step text, the Linux cell, the report tool with the model answer.
 
 ## 2. Recon, inside the lines
 
-Step two: recon, inside the lines. Recon means finding out what's there: which hosts, which services, which versions. The discipline here is simple and easy to forget. Scan only what's in scope, and name each address on the command line. If you scan the whole range out of habit, you hit the payment host, and you've broken the agreement before lunch on day one. The Linux cell runs nmap with version detection against 192.0.2.10 and 192.0.2.11, and nothing else. Then it prints a JavaScript file saved from the staging API.
+Step two: recon, inside the lines. Recon means finding out what's there: which hosts, which services, which versions. The discipline here is simple and easy to forget. Scan only what's in scope, and name each address on the command line. If you scan the whole range out of habit, you hit the payment host, and you've broken the agreement before lunch on day one. The Linux cell runs nmap with version detection against 192.0.2.10 and 192.0.2.11, and nothing else. Then it prints a JavaScript file saved from the staging API. After that, the Vulnerability scanner, but only inside the letter. The letter says automated scanners need asking first, so scan-approval.txt is Ritu's written yes: one safe scan, from the internet, of the two staging hosts by name, in office hours on Wednesday, so Dev can watch the servers.
 
 *After it runs:*
 
-Shop-staging, 192.0.2.10, has two services: SSH on port 22, OpenSSH 9.2, and the website on 443 behind nginx 1.24. API-staging, 192.0.2.11, has the API on 443, also nginx. And a second service, on port 8080: a Node.js Express app whose title says NimbuMart API, staging, debug. A debug service facing the internet is a classic leftover. Developers switch it on to make testing easier and forget it's reachable by everyone. Now the JavaScript file, saved from that debug port at 10:42 on Monday. Read the comment: TODO, remove before release, a token for the demo account so the staging page loads without logging in. That's a login token, sitting in a file anyone can download. We'll come back to it in finding three. Notice what's missing from the scan: 192.0.2.12 never appears, because we never asked for it. Write every command down, with the time. If NimbuMart ever asks whether you touched the payment host, your notes answer for you. Answer the question: 8080.
+Shop-staging, 192.0.2.10, has two services: SSH on port 22, OpenSSH 9.2, and the website on 443 behind nginx 1.24. API-staging, 192.0.2.11, has the API on 443, also nginx. And a second service, on port 8080: a Node.js Express app whose title says NimbuMart API, staging, debug. A debug service facing the internet is a classic leftover. Developers switch it on to make testing easier and forget it's reachable by everyone. Now the JavaScript file, saved from that debug port at 10:42 on Monday. Read the comment: TODO, remove before release, a token for the demo account so the staging page loads without logging in. That's a login token, sitting in a file anyone can download. We'll come back to it in finding three. Notice what's missing from the scan: 192.0.2.12 never appears, because we never asked for it. Write every command down, with the time. If NimbuMart ever asks whether you touched the payment host, your notes answer for you. Now the scanner. It fills the targets from the asset list with the whole range, 192.0.2.0 slash 24. Press Scan anyway, and it refuses: 192.0.2.12, pay.nimbu.shop, is not in scope. The scanner knows because the client's authorised addresses are listed in scope.txt. That refusal is exactly the mistake the letter is written to stop. Name the two addresses, keep a safe scan, scan from the internet at Wednesday 14:00, and run it. Two hosts, two findings, both high. AV-1110, debug mode, on api-staging port 8080: the same debug service nmap found, now confirmed from the outside. And AV-1001, the OpenSSH flaw called regreSSHion, on shop-staging port 22. Open it and read how it was found: from the banner only. The banner ends in 2 plus deb12u3, Debian's package number, and Debian fixed this flaw in exactly that package without changing the 9.2p1 in front. The scanner says it's very likely a false positive. We have no scan account to prove it, so we mark it false positive with that reason, and ask NimbuMart to confirm the installed package, rather than put a finding in the report we can't stand behind. Answer the questions: 8080, 192.0.2.12, two, and AV-1001.
 
-On screen: the step text, the Linux cell.
+On screen: the step text, the Linux cell, the vulnscan tool with the model answer.
 
 ## 3. Finding 1: a login that trusts what you type
 
@@ -110,12 +110,12 @@ That's an authorised test that gets things fixed. A letter first, turned into ru
 0:00 Opening
 1:29 1. Authorisation and scope, before anything else
 3:56 2. Recon, inside the lines
-5:41 3. Finding 1: a login that trusts what you type
-7:30 4. Finding 2: someone else's order
-9:18 5. Finding 3: a token anyone can forge
-11:21 6. Score and rank
-13:12 7. Write findings a developer can fix
-15:11 8. Retest, then tell the board
-17:24 9. Hand in
-18:11 Wrap-up
+7:22 3. Finding 1: a login that trusts what you type
+9:11 4. Finding 2: someone else's order
+10:59 5. Finding 3: a token anyone can forge
+13:02 6. Score and rank
+14:53 7. Write findings a developer can fix
+16:51 8. Retest, then tell the board
+19:05 9. Hand in
+19:52 Wrap-up
 ```

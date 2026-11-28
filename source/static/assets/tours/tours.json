@@ -1654,6 +1654,81 @@
   "seminar": 9
  },
  {
+  "id": "vulnscan",
+  "title": "Vulnerability scanner",
+  "group": "Security engineer",
+  "case": "web01",
+  "blurb": "Scan the office network inside the rules, sort by real risk, prove a false positive and rescan to prove a fix.",
+  "tour": [
+   {
+    "t": "[data-r=targets]",
+    "text": "Scope first. These are the networks the organisation owns, taken from the asset list. Scanning anything else needs written permission."
+   },
+   {
+    "t": "[data-r=known]",
+    "text": "The asset list: every host, its open ports, whether it's ours and whether the scan account can sign in to it. Two hosts here belong to the attacker: never put them in scope."
+   },
+   {
+    "t": "[data-r=type]",
+    "text": "Discovery finds hosts and ports. A safe scan runs checks without signing in. A credentialed scan signs in with the svc-scan account and reads packages and config files, which removes many false positives."
+   },
+   {
+    "t": "[data-r=when]",
+    "text": "When matters: a full scan of a production database at 14:00 on a weekday can slow it down for staff. Agree a window with the owner."
+   },
+   {
+    "t": "[data-r=go]",
+    "text": "Scan runs the checks and shows the log as it goes, like a real scanner."
+   },
+   {
+    "t": "[data-t=findings]",
+    "text": "Findings, worst risk first: known exploited first, then severity and CVSS. A banner-only match is a lead, not a fact."
+   },
+   {
+    "t": "[data-r=detail]",
+    "text": "Click a finding to read its plugin output (what the check actually saw), how it was found, the fix and how to tell a false positive. Then set its status: confirmed, false positive (with proof), accepted risk (with an owner and a date) or fixed."
+   },
+   {
+    "t": "[data-r=rescan]",
+    "text": "After a fix, Rescan. Findings that are really fixed disappear; a false positive marked without proof comes back with a note."
+   },
+   {
+    "t": "[data-r=send]",
+    "text": "Tick findings and send them to CVSS and patch priority, where they're ranked with the case's own vulnerability list. No retyping."
+   }
+  ],
+  "challenges": [
+   {
+    "text": "Run a safe scan of the office network and open the one finding attackers are known to exploit",
+    "hint": "Keep the targets as they are and the scan type on Safe scan, press Scan, then click the AV-1501 row at the top of Findings.",
+    "on": {
+     "event": "tool.message",
+     "tool": "vulnscan",
+     "text": "~^AV-1501 on web01"
+    }
+   },
+   {
+    "text": "The OpenSSH finding on web01 is a false positive. Mark it so, with a reason that proves it",
+    "hint": "Open AV-1001 on web01 port 22. Read the note under False positive: the banner shows Ubuntu's package suffix 3ubuntu0.10, which already contains the fix. Set Status to False positive, write that as the reason, and Save triage.",
+    "on": {
+     "event": "tool.result",
+     "tool": "vulnscan",
+     "data.fp": "~AV-1001@10\\.0\\.0\\.5:22"
+    }
+   },
+   {
+    "text": "Fix and prove it: turn off SSH password logins on web01, then rescan so AV-1003 disappears",
+    "hint": "Open the Hardening audit (in the Hacker Room's Start menu, or its own simulator in another tab), choose config/sshd_config, change PasswordAuthentication yes to no, press Audit. Come back and press Rescan.",
+    "on": {
+     "event": "tool.result",
+     "tool": "vulnscan",
+     "data.gone": "~AV-1003@10\\.0\\.0\\.5:22"
+    }
+   }
+  ],
+  "seminar": 10
+ },
+ {
   "id": "proctree",
   "title": "Process tree",
   "group": "Incident responder",
@@ -1700,6 +1775,65 @@
      "tool": "proctree",
      "data.n": 4,
      "data.marks": "~4790"
+    }
+   }
+  ],
+  "seminar": 6
+ },
+ {
+  "id": "edr",
+  "title": "EDR console",
+  "group": "SOC analyst",
+  "case": "quietdns",
+  "blurb": "See every computer's detections, then isolate the host, kill the attacker's programs and quarantine their files.",
+  "tour": [
+   {
+    "t": "[data-r=dlist]",
+    "text": "Detections, worst first. Each one is a program that did something suspicious, with the ATT&CK technique it matches. Click one to open its computer."
+   },
+   {
+    "t": "[data-t=hosts]",
+    "text": "Hosts: every computer the console watches, whether it is online or isolated, and its worst detection."
+   },
+   {
+    "t": "[data-r=hview]",
+    "text": "A host's programs as a tree. Click one to read it, then kill it, quarantine its file, or set a verdict."
+   },
+   {
+    "t": "[data-t=log]",
+    "text": "The Response log keeps every action you took, with the time, for the ticket."
+   },
+   {
+    "t": "[data-r=done]",
+    "text": "Save my response records what you isolated, killed and quarantined."
+   }
+  ],
+  "challenges": [
+   {
+    "text": "Open the critical detection on fin-lt04 and isolate the laptop, then save",
+    "hint": "Click the Critical row in Detections. On the host page press Isolate host, then Save my response.",
+    "on": {
+     "event": "tool.result",
+     "tool": "edr",
+     "data.isolate": "~fin-lt04"
+    }
+   },
+   {
+    "text": "Kill the fake Teams updater, msteams-update.exe, and the hidden PowerShell it started, but leave the real ms-teams.exe running",
+    "hint": "Click msteams-update.exe in the tree and press Kill it and its children. Do not touch ms-teams.exe: Windows started it. Save again.",
+    "on": {
+     "event": "tool.result",
+     "tool": "edr",
+     "data.kill": "~^(?!.*2210)(?=.*4744)(?=.*4790)"
+    }
+   },
+   {
+    "text": "Quarantine both copies of the program: TaxRefundCalc_2026.exe in Downloads and msteams-update.exe in AppData",
+    "hint": "Click each one in the tree and press Quarantine file. The scheduled task would start the copy in AppData again at the next sign-in. Save again.",
+    "on": {
+     "event": "tool.result",
+     "tool": "edr",
+     "data.quarantine": "~(?=.*taxrefundcalc_2026)(?=.*msteams-update)"
     }
    }
   ],

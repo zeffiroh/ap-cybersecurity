@@ -22,7 +22,7 @@ In the packet viewer, a display filter keeps only the packets you ask for and hi
 
 *After it runs:*
 
-Two requests. Read each row: the source address, the host name and the path. Both went to cdn.patch-relay.example, a name made to look like a software update service. The first fetched /m.sh, a shell script. The second fetched /a.bin, a program. Now open a request and read its User-Agent header, the name the downloading program gives itself. The first says Wget. That matches the sudo line in the server's log, where the attacker ran wget. The second says curl/7.81.0, which matches a line inside the script. So the attacker downloaded the script by hand, and the script then downloaded the program. The second filter widens the view: ip.addr equals 203.0.113.77, every packet to or from the download server. You can follow the stream of the first download and read the script itself as it travelled. Finally, the Linux cell asks tshark, the command-line version of the packet viewer, the same question, and prints one line per request. Same answer from a different tool. Answer the two questions: cdn.patch-relay.example, and curl/7.81.0.
+Two requests. Read each row: the source address, the host name and the path. Both went to cdn.patch-relay.example, a name made to look like a software update service. The first fetched m.sh, a shell script. The second fetched a.bin, a program. Now open a request and read its User-Agent header, the name the downloading program gives itself. The first says Wget. That matches the sudo line in the server's log, where the attacker ran wget. The second says curl, version 7.81.0, which matches a line inside the script. So the attacker downloaded the script by hand, and the script then downloaded the program. The second filter widens the view: ip.addr equals 203.0.113.77, every packet to or from the download server. You can follow the stream of the first download and read the script itself as it travelled. Finally, the Linux cell asks tshark, the command-line version of the packet viewer, the same question, and prints one line per request. Same answer from a different tool. So the two answers are cdn.patch-relay.example, and curl slash 7.81.0, written exactly as the header shows it.
 
 On screen: the step text, the Linux cell, the packets tool with the model answer.
 
@@ -42,6 +42,6 @@ To recap. A display filter is a question you ask the capture. Start broad, with 
 0:00 Opening
 0:25 1. The setting
 0:47 2. Packets: the download
-2:24 3. Where next
-2:53 Wrap-up
+2:28 3. Where next
+2:58 Wrap-up
 ```

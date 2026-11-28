@@ -2,13 +2,18 @@ from kit import after, build, chapter, clear, close, cmd, edit, files_window, sa
 
 INJECT = '{"email": "admin@nimbu.shop\'--", "password": "x"}\n'
 
-FINDING = """NM-01  Login bypass by SQL injection in /api/login   (authorised test, 16-20 Nov 2026)
-Request:   POST /api/login   {"email": "admin@nimbu.shop'--", "password": "x"}
-Response:  200 OK, ok: true, role admin. One request, then stopped.
-Why:       the server pastes the email into its SQL query inside quotes; the quote ends the
+F0 = """NM-01  Login bypass by SQL injection in /api/login   (authorised test, 16-20 Nov 2026)
+"""
+F1 = """Request:   POST /api/login   {"email": "admin@nimbu.shop'--", "password": "x"}
+"""
+F2 = """Response:  200 OK, ok: true, role admin. One request, then stopped.
+"""
+F3 = """Why:       the server pastes the email into its SQL query inside quotes; the quote ends the
            string and the two dashes comment out the password check.
-Fix:       use a parameterised query so the email is sent as data, never as SQL.
-Retest:    the same request must now return 401. The finding is not closed until it does.
+"""
+F4 = """Fix:       use a parameterised query so the email is sent as data, never as SQL.
+"""
+F5 = """Retest:    the same request must now return 401. The finding is not closed until it does.
 """
 
 LAB = "nimbu_lab.py"
@@ -30,12 +35,22 @@ scenes = [
  chapter("2. Finding 1: a login that trusts what you type"),
  say("Here's the weakness. When you log in, the shop puts the email you type straight into a SQL query, inside quotes. So the query reads: find the user where email equals what you typed, and password equals what you typed. If the email ends the quote early and starts a SQL comment, with a quote and two dashes, the rest of the line, the password check, is ignored. You become whoever you named. The rule for a tester: prove it with one request, and stop. Here's the request body."),
  cmd("cat inject.json", 2),
- cmd("curl -s http://shop-staging.nimbu.shop:8443/api/login -H 'Content-Type: application/json' -d @inject.json | jq '{ok, user}'", 3),
- after("The request is a POST to /api/login, with the email admin@nimbu.shop followed by a quote and two dashes, and any password at all. The response says we're logged in, with the admin role. That's the proof. We don't browse around as admin or change anything. One request, recorded, and stop. Now write it up the way a developer can use it."),
+ after("The email is admin at nimbu.shop, then a quote and two dashes. The password is just x. Now we send it to the staging shop's login, with curl."),
+ cmd("curl -s http://shop-staging.nimbu.shop:8443/api/login -H 'Content-Type: application/json' -d @inject.json | jq '{ok, user}'", 3, cps=32),
+ after("ok is true, and the user is admin, with the admin role. We're logged in without knowing the password. That's the proof. We don't browse around as admin or change anything. One request, recorded, and stop. Now we write it up the way a developer can use it."),
  edit("finding-NM-01.txt"),
- write(FINDING, cps=44),
+ write(F0, cps=50),
+ after("First, the request, exactly as we sent it."),
+ write(F1, cps=50),
+ after("Then the response: 200 OK, and the admin role."),
+ write(F2, cps=50),
+ after("Then why it works, in words a developer will recognise."),
+ write(F3, cps=55),
+ after("The fix, in one line. A parameterised query sends the email to the database as data, so it can never become part of the command."),
+ write(F4, cps=55),
+ after("And the retest. After the fix, the same request should get 401, which means not authorised. A finding isn't finished until the retest passes."),
+ write(F5, cps=55),
  save_note(),
- after("The request, the response, why it works, the one-line fix, and the retest: after the fix, the same request should get 401, not authorised. A finding isn't finished until the retest passes."),
  close("note"),
  clear,
 

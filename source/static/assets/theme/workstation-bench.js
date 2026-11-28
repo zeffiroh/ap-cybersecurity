@@ -446,8 +446,8 @@
           draw();
         });
       }
-      json(ROOT + "assets/bench/index.json").then(function (list) {
-        list = list || [];
+      index().then(function (list) {
+        list = list.filter(isNet);
         var opts = (cid ? ['<option value="case:' + esc(cid) + '">This case: ' + esc(d.caseTitle()) + "</option>"] : []).concat(list.map(function (b) { return '<option value="practice:' + esc(b.id) + '">Practice: ' + esc(b.title) + "</option>"; }));
         r("pick").innerHTML = opts.join("");
         var want = start && start.bench ? start.bench : cid ? "case:" + cid : list[0] ? "practice:" + list[0].id : "";
@@ -493,6 +493,231 @@
     });
   }
 
-  global.AayatBench = { open: open, bench: bench, patch: patch, hostTerm: hostTerm, cliWin: cliWin, term: term, art: art };
+  var idx = null, fileCache = {}, softWin = null;
+  var LV = [["walk", "Walkthrough"], ["practice", "Practice"], ["solo", "Solo"]];
+  function index() {
+    if (!idx) idx = json(ROOT + "assets/bench/index.json").then(function (l) { if (!l) idx = null; return l || []; });
+    return idx;
+  }
+  function isNet(b) { return !b.program || b.program === "bench"; }
+  function norm(s) { return String(s == null ? "" : s).toLowerCase().trim().replace(/\s+/g, " "); }
+  function sha(s) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(norm(s))).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    });
+  }
+  function dig(o, p) { (Array.isArray(p) ? p : [p]).forEach(function (k) { o = o == null ? undefined : o[k]; }); return o; }
+  function members(v) { return Array.isArray(v) ? v.map(String) : v && typeof v === "object" ? Object.keys(v) : []; }
+  function passes(c, data) {
+    var v = dig(data, c.at), list = members(v);
+    if (c.has && !c.has.every(function (x) { return list.indexOf(x) >= 0; })) return false;
+    if (c.lacks && c.lacks.some(function (x) { return list.indexOf(x) >= 0; })) return false;
+    if (c.only && !list.every(function (x) { return c.only.indexOf(x) >= 0; })) return false;
+    if (c.eq !== undefined) {
+      if (c.eq && typeof c.eq === "object") { if (!v || typeof v !== "object" || !Object.keys(c.eq).every(function (k) { return v[k] === c.eq[k]; })) return false; }
+      else if (v !== c.eq) return false;
+    }
+    return true;
+  }
+  function benchFiles(b) {
+    if (!fileCache[b.id]) fileCache[b.id] = Promise.all(b.files.map(function (f) {
+      return text(ROOT + "assets/bench/" + encodeURIComponent(b.id) + "/" + f.split("/").map(encodeURIComponent).join("/"));
+    })).then(function (all) { var o = {}; b.files.forEach(function (f, i) { o[f] = all[i]; }); return o; });
+    return fileCache[b.id];
+  }
+  function blankProg(level) { return { level: level || "walk", answers: {}, opened: false, result: null, fixedAt: "", doneAt: "", saved: "" }; }
+  function progKey(id) { return "ws-sbench-" + id; }
+  function loadProg(id) {
+    var s = null;
+    try { s = JSON.parse(D().store(progKey(id)) || "null"); } catch (e) { s = null; }
+    return s && typeof s === "object" ? Object.assign(blankProg(), s) : blankProg();
+  }
+  function account(fn, args) {
+    var P = global.AayatProgress, who = global.Identity ? global.Identity.getEmail() : "";
+    if (!P || !who) return Promise.resolve(null);
+    return P.neon().then(function (db) { return db ? db.rpc(fn, args, { attempts: 1 }) : null; }).catch(function () { return null; });
+  }
+  function saveProg(b, s) {
+    s.saved = new Date().toISOString();
+    D().store(progKey(b.id), JSON.stringify(s));
+    account("api_notebook_save", { p_ref: "bench-" + b.id, p_data: Object.assign({ title: "Practice bench: " + b.title }, s) });
+  }
+  function progTitle(pid) { var p = D().program("tool-" + pid); return p ? p.title : pid; }
+  function stepDone(s, st) {
+    var asks = (s.ask || []).every(function (q, i) { var a = st.answers[s.id + "." + i]; return !!(a && a.ok); });
+    return asks && (!(s.check && s.check.opened) || !!st.opened);
+  }
+  function fixState(b, st) {
+    var cs = b.fix.checks;
+    if (!st.result) return { got: false, ok: false, bad: cs, n: 0 };
+    var bad = cs.filter(function (c) { return !passes(c, st.result); });
+    return { got: true, ok: !bad.length, bad: bad, n: cs.length - bad.length };
+  }
+  function viewFile(b, f) {
+    benchFiles(b).then(function (all) {
+      D().win(f + " · practice bench", "text", function (w) {
+        w.body.innerHTML = '<pre class="sb-file"></pre>';
+        w.body.querySelector("pre").textContent = all[f] || "(empty)";
+      }, { w: 780, h: 480 });
+    });
+  }
+  function openProgram(b) {
+    var ok = D().run("tool-" + b.program, { bench: { id: b.id, title: b.title, files: function () { return benchFiles(b); } } });
+    if (!ok) D().toast("Practice bench", progTitle(b.program) + " isn't on this desk.");
+  }
+
+  function soft(start) {
+    var d = D();
+    if (softWin && document.body.contains(softWin.el)) d.close(softWin);
+    d.win("Practice benches", "target", function (w) {
+      softWin = w;
+      w.body.innerHTML = '<div class="sb"><div class="ws-toolbar sb-bar"><select data-r="pick" aria-label="Which bench"></select><select data-r="lv" aria-label="Level">' +
+        LV.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + "</option>"; }).join("") + '</select><button type="button" class="btn dark" data-r="go">Open the program</button>' +
+        '<span class="ws-tb-sp"></span><small data-r="count"></small><button type="button" class="btn" data-r="reset">Start again</button></div>' +
+        '<div class="sb-main" data-r="main"><p class="ws-empty">Loading the benches…</p></div></div>';
+      var r = function (n) { return w.body.querySelector('[data-r="' + n + '"]'); };
+      var b = null, st = null, offs = [];
+      w.onclose = function () { offs.forEach(function (f) { f(); }); offs = []; if (softWin === w) softWin = null; };
+      function locked() { return !!(d.trial && d.trial() && b && !b.free); }
+      function save() { if (b) saveProg(b, st); }
+      function finish() {
+        if (!b || st.doneAt || !fixState(b, st).ok || !b.steps.every(function (s) { return stepDone(s, st); })) return;
+        st.doneAt = new Date().toISOString();
+        if (global.AayatProgress) global.AayatProgress.track("bench", b.id);
+        d.toast("Bench complete", b.title);
+        d.emit("bench.done", { bench: b.id, program: b.program, level: st.level });
+      }
+      function draw() {
+        if (!b) return;
+        var lv = st.level, main = r("main"), keep = main.scrollTop, fx = fixState(b, st), lock = locked();
+        var done = b.steps.filter(function (s) { return stepDone(s, st); }).length + (fx.ok ? 1 : 0);
+        r("lv").value = lv;
+        r("go").textContent = "Open the " + progTitle(b.program);
+        r("go").disabled = lock;
+        r("count").textContent = lock ? "" : done + " of " + (b.steps.length + 1) + " done" + (st.doneAt ? " · complete" : "");
+        function hint(t) {
+          if (lv === "solo" || !t) return "";
+          return lv === "walk" ? '<p class="sb-hint">' + esc(t) + "</p>" : '<button type="button" class="ws-linkbtn" data-hint>Hint</button><p class="sb-hint" hidden>' + esc(t) + "</p>";
+        }
+        var html = '<section class="sb-intro"><h4>' + esc(b.title) + '</h4><p class="sb-org">' + esc(b.org) + " · " + esc(progTitle(b.program)) + " · " + esc(b.level) + "</p><p>" + esc(b.intro) + "</p>" +
+          '<p class="sb-lv">' + esc(b.levels[lv] || "") + "</p>" + (lock ? "" : '<p class="sb-files"><b>Evidence</b> ' + b.files.map(function (f) { return '<button type="button" class="ws-linkbtn" data-file="' + esc(f) + '">' + esc(f) + "</button>"; }).join(" ") + "</p>") + "</section>";
+        if (lock) {
+          main.innerHTML = html + '<div class="tl-lock"><b>This bench comes with Seminars or Labs.</b><p>On the trial desk you can play the free bench in the list. Every program has its own practice bench in the full Hacker Room.</p>' +
+            '<p><a class="btn dark" href="' + ROOT + 'store.html">Store</a> <a class="btn" href="' + ROOT + 'seminars.html">See the seminars</a></p></div>';
+          return;
+        }
+        html += '<ol class="sb-steps">' + b.steps.map(function (s, i) {
+          return '<li class="' + (stepDone(s, st) ? "ok" : "") + '"><span class="hb-tick" aria-hidden="true"></span><div><b>' + (i + 1) + ". " + esc(s.title) + "</b><p>" + esc(lv === "walk" ? s.walk : s.task) + "</p>" + hint(s.hint) +
+            (s.check && s.check.opened ? '<p class="sb-auto">' + (st.opened ? "Done: the program is open on this bench." : "This ticks itself when the program opens on this bench.") + "</p>" : "") +
+            (s.ask || []).map(function (q, j) {
+              var k = s.id + "." + j, a = st.answers[k] || {};
+              return '<form class="sb-ask' + (a.ok ? " ok" : "") + '" data-ask="' + esc(k) + '" autocomplete="off"><label>' + esc(q.q) + '<span><input value="' + esc(a.a || "") + '" spellcheck="false"' + (a.ok ? " readonly" : "") + ">" +
+                '<button type="submit" class="btn"' + (a.ok ? " disabled" : "") + ">" + (a.ok ? "Correct" : "Check") + "</button></span></label><small data-m></small></form>";
+            }).join("") + "</div></li>";
+        }).join("") + "</ol>";
+        var f = b.fix, res;
+        if (!fx.got) res = '<p class="sb-wait">Waiting for your response. When you have done it, press Save my response in the ' + esc(progTitle(b.program)) + ".</p>";
+        else if (fx.ok) res = '<p class="sb-pass">' + esc(f.done) + "</p>";
+        else if (lv === "solo") res = '<p class="sb-fail">' + fx.n + " of " + f.checks.length + " checks pass. Change your response and save it again.</p>";
+        else res = '<p class="sb-fail">' + fx.n + " of " + f.checks.length + ' checks pass. Still to fix:</p><ul class="sb-why">' + fx.bad.map(function (c) { return "<li>" + esc(c.why) + "</li>"; }).join("") + "</ul>";
+        html += '<section class="sb-fix' + (fx.ok ? " ok" : "") + '"><h5><span class="hb-tick" aria-hidden="true"></span>' + esc(f.title) + "</h5><p>" + esc(lv === "walk" ? f.walk : f.task) + "</p>" + hint(f.hint) + res + "</section>";
+        main.innerHTML = html;
+        main.scrollTop = keep;
+      }
+      function use(id) {
+        b = null;
+        r("main").innerHTML = '<p class="ws-empty">Loading the bench…</p>';
+        json(ROOT + "assets/bench/" + encodeURIComponent(id) + ".json").then(function (x) {
+          if (!x) { r("main").innerHTML = '<p class="ws-empty">This bench didn\'t load. Check your connection and pick it again.</p>'; return; }
+          b = x;
+          st = loadProg(id);
+          d.store("ws-sbench-last", id);
+          d.emit("bench.open", { bench: "soft:" + id, program: b.program });
+          draw();
+          account("api_notebook_get", { p_ref: "bench-" + id }).then(function (a) {
+            if (!a || !a.saved || !b || b.id !== id || (st.saved && st.saved >= a.saved)) return;
+            st = Object.assign(blankProg(), a);
+            delete st.title; delete st.updated;
+            d.store(progKey(id), JSON.stringify(st));
+            draw();
+          });
+        });
+      }
+      offs.push(d.on("app.open", function (e) {
+        if (!b || e.bench !== b.id || e.app !== "tool-" + b.program || st.opened) return;
+        st.opened = true; save(); draw();
+      }));
+      offs.push(d.on("tool.result", function (e) {
+        if (!b || e.bench !== b.id || e.tool !== b.program) return;
+        try { st.result = JSON.parse(JSON.stringify(e.data || {})); } catch (err) { st.result = {}; }
+        if (fixState(b, st).ok && !st.fixedAt) st.fixedAt = new Date().toISOString();
+        finish(); save(); draw();
+      }));
+      r("main").addEventListener("click", function (e) {
+        var h = e.target.closest("[data-hint]");
+        if (h) { h.nextElementSibling.hidden = !h.nextElementSibling.hidden; return; }
+        var f = e.target.closest("[data-file]");
+        if (f && b) viewFile(b, f.getAttribute("data-file"));
+      });
+      r("main").addEventListener("submit", function (e) {
+        var form = e.target.closest("[data-ask]");
+        if (!form || !b) return;
+        e.preventDefault();
+        var k = form.getAttribute("data-ask"), sid = k.split(".")[0], j = +k.split(".")[1], s = b.steps.filter(function (x) { return x.id === sid; })[0];
+        var q = s && s.ask && s.ask[j], v = form.querySelector("input").value, m = form.querySelector("[data-m]");
+        if (!q) return;
+        if (!norm(v)) { m.textContent = "Type an answer first."; m.className = "bad"; return; }
+        sha(v).then(function (h) {
+          var ok = q.h.indexOf(h) >= 0;
+          st.answers[k] = { a: v, ok: ok, at: new Date().toISOString() };
+          save();
+          d.emit("bench.answer", { bench: b.id, step: sid, ok: ok });
+          if (ok) { finish(); draw(); return; }
+          m.textContent = st.level === "solo" ? "Not quite." : "Not quite. Check the evidence again" + (st.level === "practice" ? ", or open the hint." : ".");
+          m.className = "bad";
+        });
+      });
+      r("lv").addEventListener("change", function () { if (!b) return; st.level = r("lv").value; save(); draw(); });
+      r("go").addEventListener("click", function () { if (b && !locked()) openProgram(b); });
+      r("reset").addEventListener("click", function () {
+        if (!b) return;
+        var btn = r("reset");
+        if (btn.getAttribute("data-sure") !== "1") { btn.setAttribute("data-sure", "1"); btn.textContent = "Click again to start again"; setTimeout(function () { btn.removeAttribute("data-sure"); btn.textContent = "Start again"; }, 3000); return; }
+        btn.removeAttribute("data-sure"); btn.textContent = "Start again";
+        (d.windows ? d.windows() : []).filter(function (x) { return x.bench === b.id; }).forEach(function (x) { d.close(x); });
+        d.store("ws-tool-bench-" + b.id + "-" + b.program, "");
+        st = blankProg(st.level);
+        save(); draw();
+      });
+      r("pick").addEventListener("change", function () {
+        var v = r("pick").value;
+        if (/^net:/.test(v)) { if (b) r("pick").value = "soft:" + b.id; d.run("bench", { bench: "practice:" + v.slice(4) }); return; }
+        use(v.slice(5));
+      });
+      index().then(function (list) {
+        var sw = list.filter(function (x) { return !isNet(x); }), net = list.filter(isNet), trial = d.trial && d.trial();
+        r("pick").innerHTML = (sw.length ? '<optgroup label="Programs">' + sw.map(function (x) {
+          return '<option value="soft:' + esc(x.id) + '">' + esc(progTitle(x.program) + ": " + x.title + (trial && !x.free ? " (with Seminars or Labs)" : trial && x.free ? " (free)" : "")) + "</option>";
+        }).join("") + "</optgroup>" : "") + (net.length ? '<optgroup label="Hardware bench: networks">' + net.map(function (x) { return '<option value="net:' + esc(x.id) + '">' + esc(x.title) + "</option>"; }).join("") + "</optgroup>" : "");
+        if (!sw.length) { r("main").innerHTML = '<p class="ws-empty">No program benches yet.</p>'; return; }
+        var ids = sw.map(function (x) { return x.id; }), want = start && start.bench && ids.indexOf(start.bench) >= 0 ? start.bench : ids.indexOf(d.store("ws-sbench-last")) >= 0 ? d.store("ws-sbench-last") : ids[0];
+        if (trial && !(start && start.bench)) { var free = sw.filter(function (x) { return x.free; })[0]; if (free) want = free.id; }
+        r("pick").value = "soft:" + want;
+        use(want);
+      });
+    }, { w: 920, h: 700 });
+  }
+  function forProgram(pid) {
+    if (/^net(starter|sim|emu)$/.test(pid)) { D().run("netlab"); return Promise.resolve(true); }
+    return index().then(function (list) {
+      var hit = list.filter(function (x) { return x.program === pid; })[0];
+      if (hit) soft({ bench: hit.id });
+      else D().toast("Practice bench", "This program's practice bench isn't ready yet. Start, Workplace, Practice benches lists the ones you can play now.");
+      return !!hit;
+    });
+  }
+
+  global.AayatBench = { open: open, bench: bench, patch: patch, hostTerm: hostTerm, cliWin: cliWin, term: term, art: art, soft: soft, forProgram: forProgram, index: index, passes: passes };
   (global.AayatDeskApps = global.AayatDeskApps || []).push({ id: "bench", title: "Hardware bench", icon: "bench", open: bench });
+  global.AayatDeskApps.push({ id: "benches", title: "Practice benches", icon: "target", open: soft });
 })(window);

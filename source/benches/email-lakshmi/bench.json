@@ -1,0 +1,80 @@
+{
+ "program": "email",
+ "title": "Lakshmi Electronics: a supplier who isn't, a fake KYC link and a courier form",
+ "level": "Beginner",
+ "org": "Lakshmi Electronics, two electronics shops in Chennai (T. Nagar and Velachery) with a small accounts team",
+ "intro": "Tuesday 24 November, 11:30. Staff have reported five emails. One asks accounts to pay Rs 4,86,200 to a supplier's 'new' bank account today. Decide what each email really is, from its headers, links and attachments, before anyone pays, clicks or opens anything.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the queue check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Email triage on the bench",
+   "walk": "Press Open the Email triage at the top of this window. It opens on the five reported emails, not on a case. Read README.txt in the Evidence list below first: it lists the companies Lakshmi really deals with.",
+   "task": "Open Email triage on the reported emails and read the store manager's note (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "supplier",
+   "title": "The bank-details change",
+   "walk": "Click 'Change of bank details for November payment' in the queue. In the card, read the From line letter by letter, then the Reply-To line, then the SPF / DKIM / DMARC line. The warning list under Risk says what the program noticed. Compare the domain with the supplier's real one in README.txt.",
+   "task": "Find the domain the supplier email really came from, where a reply would go, and what the three authentication checks say.",
+   "hint": "Look for one letter swapped: l for i, rn for m, 0 for o. SPF, DKIM and DMARC only prove that the domain in From sent it, not that the domain is the one you think.",
+   "ask": [
+    ["Which domain did the bank-change email really come from?", ["sunrlseappliances.example"]],
+    ["Where would a reply go? Give the address.", ["ravi.menon.accts@quickmail.example", "quickmail.example"]],
+    ["What do SPF, DKIM and DMARC say for it? One word.", ["pass", "passed", "all pass"]]
+   ]
+  },
+  {
+   "id": "kyc",
+   "title": "The UPI KYC email",
+   "walk": "Click 'URGENT: your UPI merchant account will be suspended today'. Open Links in the card: each line shows where the link really goes, and 'shown as' is the text the reader sees. Then read DMARC on the SPF / DKIM / DMARC line.",
+   "task": "Find where the 'verify' link really goes, and what DMARC says.",
+   "hint": "The text of a link can say anything. Only the href, the real target, matters.",
+   "ask": [
+    ["Which host does the link really go to?", ["payquick-kyc-verify.example"]],
+    ["What is the DMARC result?", ["fail", "failed"]]
+   ]
+  },
+  {
+   "id": "courier",
+   "title": "The courier email",
+   "walk": "Click 'Delivery failed: AWB 88214 returned to hub'. The warning list names the attachment and why its type is risky. README.txt says whether Lakshmi sent any parcel with this courier.",
+   "task": "Find the attachment's name and why the email can't be real for Lakshmi.",
+   "hint": "An .html attachment opens in the browser and can show a fake payment or sign-in form, without any link to warn you.",
+   "ask": [
+    ["What is the attachment called?", ["AWB_88214_delivery_form.html"]],
+    ["What type of file is it? Give the extension.", ["html", ".html", "htm"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "The two that look pushy but aren't attacks",
+   "walk": "Click 'Last chance today: 18% off mixer grinders'. It has pressure words, but the warning list also shows a green line about a header that normal bulk mail has. Then click 'GSTR-3B for October' and read its Risk. README.txt says who both senders are.",
+   "task": "Show that the wholesaler's offer is ordinary marketing and the GST reminder is genuine.",
+   "hint": "Marketing mail from a company you signed up with is spam at worst, not phishing. Genuine mail from a known sender passes SPF, DKIM and DMARC for that sender's real domain and asks nothing strange.",
+   "ask": [
+    ["Which header shows the offer is ordinary bulk mail?", ["List-Unsubscribe", "list unsubscribe", "unsubscribe"]],
+    ["What risk does the program give the GST reminder?", ["low"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: a verdict for every report",
+  "walk": "Click each email in the queue and set Your verdict: Change of bank details = Fraud request (BEC): stop the payment. UPI KYC = Phishing: block and warn. Courier delivery failed = Phishing: block and warn. Mixer grinder offer = Spam or marketing: no threat. GSTR-3B reminder = Genuine: tell the reporter. Then press Finish the queue.",
+  "task": "Give all five reported emails the right verdict, then Finish the queue. Three are attacks, two are not.",
+  "hint": "A request to change bank details and keep it quiet is payment fraud (BEC), even when the email passes every check. Phishing wants a click, a sign-in or an attachment opened.",
+  "done": "Every report has a verdict and no rupee has moved. Next in real life: accounts phones Ravi Menon on the number already on file before paying invoice SA/2611/0457; block sunrlseappliances.example, quickmail.example, payquick-kyc-verify.example and swiftship-alerts.example at the mail filter and pull the three attack emails from every inbox; tell all staff what the fake KYC and courier emails look like; report the frauds at cybercrime.gov.in; and thank Kavitha's team for reporting, including the two that turned out safe.",
+  "checks": [
+   {"at": "d", "eq": {"bank-details-change.eml": "bec"}, "why": "The bank-details change is payment fraud from a lookalike domain: Fraud request (BEC): stop the payment."},
+   {"at": "d", "eq": {"upi-merchant-kyc.eml": "phish", "courier-delivery-failed.eml": "phish"}, "why": "The UPI KYC email and the courier email are phishing: one hides a fake link, the other a fake form."},
+   {"at": "d", "eq": {"wholesale-offers.eml": "spam", "gst-return-reminder.eml": "legit"}, "why": "A safe email has the wrong verdict. The mixer grinder offer is marketing from a dealer list Lakshmi joined; the GSTR-3B reminder is genuine, from Lakshmi's own CA."},
+   {"at": "n", "eq": 3, "why": "Exactly three emails should be marked to block or stop (phishing or BEC)."}
+  ]
+ }
+}

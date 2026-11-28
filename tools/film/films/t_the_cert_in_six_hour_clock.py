@@ -17,7 +17,7 @@ Indicators: 198.51.100.66, user agent python-requests/2.31.0
 Done so far: 198.51.100.66 blocked at the WAF; rule 9021 switched to block;
   developers fixing the ownership check; logs preserved.
 Not known yet: when the flaw was introduced; whether other clients used it.
-"""
+""".splitlines(keepends=True)
 
 scenes = [
  chapter("Opening"),
@@ -33,15 +33,21 @@ scenes = [
  cmd("cat waf_alert.txt", 3),
  after("The analyst's note says rule 9021, one client reading many different customers' records, fired two thousand and sixty times for one address, between 08:40 and 09:48 IST. The rule was in log-only mode, so nothing was blocked. So the attack started at 08:40 IST, which is 03:10 UTC. But Kaveri noticed when the analyst reviewed the digest, at 10:20 IST, which is 04:50 UTC. That's the time that starts the clock. The date command can do the deadline arithmetic, so nobody adds hours in their head."),
  cmd("for h in 6 72; do date -u -d \"2027-06-08 04:50 UTC + $h hours\" \"+$h hours: %a %d %b %H:%M UTC\"; done", 3),
- after("Six hours from 04:50 is 10:50 UTC, or 16:20 IST. Seventy-two hours is 04:50 UTC on Friday the eleventh."),
+ after("Six hours from 04:50 is 10:50 UTC, which is 16:20 IST. That's the CERT-In deadline. Seventy-two hours is 04:50 UTC on Friday the eleventh. That's a second clock: under the DPDP Rules, the detailed report to the Data Protection Board is due within seventy-two hours of becoming aware."),
  clear,
 
  chapter("2. File with CERT-In inside six hours"),
  say("Now file the CERT-In report with what you know. You won't know everything yet, and that's expected: file on time with partial facts, and say what you don't know. We draft the content first."),
  edit("certin-filing.txt"),
- write(CERTIN, cps=40),
+ write("".join(CERTIN[:4]), cps=60),
+ after("The reporter is the CISO, Meenal Rao. The incident type is data breach, because personal data was taken by someone who shouldn't have it."),
+ write("".join(CERTIN[4:7]), cps=60),
+ after("Every time has a zone, and the noticed time, 04:50 UTC, matches the evidence. It's filed at 06:30, well before 10:50."),
+ write("".join(CERTIN[7:13]), cps=60),
+ after("What happened, in plain words, and the extent: a number from the logs, not a guess."),
+ write("".join(CERTIN[13:]), cps=60),
  save_note(),
- after("The reporter is the CISO, Meenal Rao. The incident type is data breach, because personal data was taken by someone who shouldn't have it. Every time has a zone, and the detected time, 04:50 UTC, matches the evidence. The extent is a number from the logs, not a guess. The indicators are the address and the user agent. And the last line says what we don't know yet. Filed before 10:50 UTC. When the facts change, you send an update. And remember, CERT-In is only one clock. The DPDP Board and the RBI have their own, and the seminar covers all of them."),
+ after("The indicators are the address and the user agent. Then what's been done, and the last line says what we don't know yet. When the facts change, you send an update. And remember, CERT-In is only one clock. The DPDP Board and the RBI have their own, and the seminar covers all of them."),
  close("note"),
  clear,
 

@@ -74,6 +74,7 @@
       });
       d.mount(host, {
         state: t.state || {}, files: function () { return Promise.resolve(fs); },
+        net: function (name) { return fetch(ROOT + "assets/linux/cases/" + t.case + "/net/" + String(name).replace(/^\/+|\.\.+/g, "")).then(function (r) { return r.ok ? r.text() : null; }); },
         emit: function (kind, data, text) { check({ type: "tool." + kind, tool: t.id, data: data || {}, text: text || "" }); },
         remember: function () {}
       });

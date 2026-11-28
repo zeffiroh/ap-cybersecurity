@@ -1,0 +1,78 @@
+{
+ "program": "cloudiam",
+ "title": "Palash Diagnostics: a leaked upload key, a ransom note in the reports bucket and two decoys",
+ "level": "Beginner",
+ "org": "Palash Diagnostics, a pathology lab in Kolkata that keeps patients' reports in cloud storage",
+ "intro": "Tuesday 24 November, 10:05. Overnight, someone used the lab system's upload key to read patients' reports, drop a ransom note in the reports bucket, make a new admin account and open the bucket to everyone. The key had been pasted into a public forum post. Find what the key could do, then give it only what it needs, so the replayed attack fails and the lab's normal work goes on.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the replay check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Cloud IAM simulator on the bench",
+   "walk": "Press Open the Cloud IAM simulator at the top of this window. It opens on Palash's own policies (cloud/policies.json) and audit log. Read README.txt in the Evidence list below: it says what each identity should be allowed to do.",
+   "task": "Open the Cloud IAM simulator on Palash's evidence and read Sneha's ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "ask",
+   "title": "Ask what the leaked key may do",
+   "walk": "In the boxes under the policies, type Identity report-uploader, Action CreateUser, Resource user/test, From IP 198.51.100.61, leave MFA unticked, and press Would it be allowed?. The answer line names the policy that decided it.",
+   "task": "Ask the simulator whether report-uploader may create a new user from the attacker's address, and find which policy allows it.",
+   "hint": "The answer is ALLOW or DENY, then why: an explicit deny, the policy that allowed it, or nothing allowing it (an implicit deny).",
+   "ask": [
+    ["Would report-uploader be allowed to create a user? Answer allow or deny.", ["allow", "allowed", "yes"]],
+    ["Which policy allows it?", ["uploader"]]
+   ]
+  },
+  {
+   "id": "replay",
+   "title": "Replay the attack against today's policies",
+   "walk": "Check that the Attacker addresses box says 198.51.100.61, 198.51.100.62 (the simulator fills in addresses that never signed in normally). Press Replay the audit log against these policies. Read the line under the buttons, then find the one attacker row whose Now column says deny, and read its Why.",
+   "task": "Replay the audit log. Count how many attacker actions today's policies still allow, find the one that is already denied, and the account the attacker made.",
+   "hint": "Red rows are attacker actions that would still be allowed. A guardrail is a rule over the whole account that even an administrator can't get past.",
+   "ask": [
+    ["How many of the attacker's actions would today's policies still allow?", ["8", "eight", "8 of 9"]],
+    ["Which attacker action is already denied?", ["stoplogging"]],
+    ["What is the name of the account the attacker created?", ["lab-sync"]]
+   ]
+  },
+  {
+   "id": "buckets",
+   "title": "Check the buckets, and spot the public one that's fine",
+   "walk": "Press Check storage buckets. Read the Findings column for each bucket: a red finding means anyone can get in. Then read the Note column for lab-website.",
+   "task": "Find which bucket lets any principal in, and which bucket is public on purpose.",
+   "hint": "Public isn't always wrong: a website's images must be readable by everyone. Patients' reports must never be.",
+   "ask": [
+    ["Which bucket's policy lets any principal in?", ["patient-reports"]],
+    ["Which bucket is public on purpose?", ["lab-website"]]
+   ]
+  },
+  {
+   "id": "portal",
+   "title": "Prove the busy evening reader is normal",
+   "walk": "Scroll the replay table (press Replay again if the bucket table replaced it). Find the GetObject rows on the evening of 23 Nov. Read the Identity and the From address, then compare them with README.txt.",
+   "task": "Show that the evening downloads of patients' reports come from the patient portal on the lab's own network.",
+   "hint": "Same action, different story: who did it, from which address, with which program. The attacker's GetObject rows come from an outside address with a command-line tool.",
+   "ask": [
+    ["Which identity reads reports in the evening?", ["portal-app"]],
+    ["From which address?", ["10.8.2.15"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: least privilege for the upload key",
+  "walk": "In the Policies box, change report-uploader's statement to {\"effect\": \"Allow\", \"actions\": [\"PutObject\"], \"resources\": [\"bucket/patient-reports/*\"], \"conditions\": {\"source_ip\": [\"10.8.1.0/24\"]}}. Delete the whole lab-sync identity (from its { to its }, and the comma before it). In the patient-reports bucket, set \"policy_principal\" to \"\" and \"access_logging\" to true. Leave portal-app and sneha.it as they are. Keep the attacker addresses as filled in, and press Replay the audit log against these policies. It must say 0 of 9 still allowed and 0 of 7 normal actions blocked.",
+  "task": "Change the policies so the replay shows none of the attacker's actions allowed and none of the normal actions blocked, with the attacker addresses the simulator filled in. Remove the account the attacker made and close the bucket.",
+  "hint": "Give the key only the action it needs, only on the bucket it needs, and only from the network it is used from. Restricting the action alone isn't enough: the attacker also uploaded a file. If you block sneha.it or portal-app, the normal count goes up.",
+  "done": "Least privilege: the replayed attack fails and the lab still works. Next in a real team: deactivate and replace the leaked access key (a policy change doesn't un-leak it), delete lab-sync, delete README-RESTORE.txt after saving a copy as evidence, turn on access logging for patient-reports, ask the forum to remove the post, report the incident to CERT-In within 6 hours of noticing it, and tell the patients whose reports were read (R-118204 and R-118205).",
+  "checks": [
+   {"at": "n", "eq": 0, "why": "Some of the attacker's actions would still be allowed. Read the red rows in the replay: the key still does more than upload reports, or it still works from outside the lab's network."},
+   {"at": "broken", "eq": 0, "why": "Your policies now block some of the lab's normal work: the uploads from lis01, the portal's downloads or Sneha's administration. Read the rows marked deny that don't come from the attacker's addresses."}
+  ]
+ }
+}

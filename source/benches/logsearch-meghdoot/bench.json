@@ -1,0 +1,88 @@
+{
+ "program": "logsearch",
+ "title": "Meghdoot & Co.: a client's sign-in at 22:45 and other people's tax files",
+ "level": "Beginner",
+ "org": "Meghdoot & Co., a firm of chartered accountants in Surat with 11 staff and a client portal (portal01) used by about 300 clients",
+ "intro": "Client Hetal Shah got a 'new sign-in' email at 22:45 while she was asleep. The next morning another client was phoned by someone who knew her PAN and her refund amount. Search the portal's three logs, one question at a time, to find how the attacker got in, whose files they took, and what else on portal01 shouldn't be there. Two noisy things in the logs are normal: prove it.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not what to type. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Log search tool on the bench",
+   "walk": "Press Open the Log search at the top of this window. Then click README.txt in the Evidence list below and read the ticket and the run book.",
+   "task": "Open the Log search tool on Meghdoot's logs and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "guess",
+   "title": "Count the failed sign-ins",
+   "walk": "In Log search choose access.log in File. Type 401 in Search and press Search. 401 is the status the portal gives for a wrong password. Read the address at the start of each line.",
+   "task": "Find the failed sign-ins in the web server log and the address that sent most of them.",
+   "hint": "In this log each line starts with the address that sent the request. Search for the address too, to count only its lines: 203.0.113.45.*401 means that address, then anything, then 401.",
+   "ask": [
+    ["Which address sent almost all the failed sign-ins?", ["203.0.113.45"]],
+    ["How many failed sign-ins came from that address?", ["14", "fourteen"]]
+   ]
+  },
+  {
+   "id": "in",
+   "title": "See the sign-in that worked",
+   "walk": "Choose portal.log in File. Search for login ok.*203.0.113.45 and press Search. Read the user and the time.",
+   "task": "Find the sign-in that worked for the guessing address, which account it opened, and when.",
+   "hint": "The web server log shows the status (302 means it let them in), but only the portal's own log has the user name.",
+   "ask": [
+    ["Which account did the attacker get into?", ["hetal.shah"]],
+    ["At what time (hh:mm:ss) did the sign-in work?", ["22:45:07"]]
+   ]
+  },
+  {
+   "id": "took",
+   "title": "Find what they downloaded",
+   "walk": "Choose access.log again. Search for 203.0.113.45.*download and press Search. Read the client= part of each line. hetal.shah is client CL1041.",
+   "task": "Find every file the attacker downloaded, and count how many belong to clients other than Hetal Shah.",
+   "hint": "The portal let one client's sign-in fetch any client's file just by changing the number after client=. Count the lines, then take away Hetal's own (CL1041).",
+   "ask": [
+    ["How many files did the attacker download?", ["9", "nine"]],
+    ["How many of them belong to other clients, not CL1041?", ["8", "eight"]]
+   ]
+  },
+  {
+   "id": "ssh",
+   "title": "Something else on portal01",
+   "walk": "Choose auth.log. Search for Accepted and press Search. Compare each account and address with the run book in README.txt.",
+   "task": "Find any SSH sign-in to portal01 that the run book doesn't explain.",
+   "hint": "Nilesh signs in as deploy, with a key, from 10.20.0.12. A password sign-in from outside the office, at night, on an account that should be gone, is not normal.",
+   "ask": [
+    ["Which account signed in over SSH with a password?", ["article.trainee"]],
+    ["From which address?", ["198.51.100.77"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the two noisy things are normal",
+   "walk": "Choose access.log. Search for 10.20.0.5 and read the path and the user agent at the end of the lines. Then search for 192.0.2.201 and read the status number after each request.",
+   "task": "Show that the big downloads at 01:00 are the firm's backup, and that the 03:10 scanner got nothing.",
+   "hint": "A request that got 404 found nothing. Big downloads at a fixed time, from your own server, by your own backup program, are what the run book describes.",
+   "ask": [
+    ["Which program does the user agent of the 01:00 downloads name?", ["MeghdootBackup", "MeghdootBackup/2.1"]],
+    ["What status did every request from 192.0.2.201 get?", ["404"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: one search that shows exactly what was taken",
+  "walk": "The CA firm must tell the eight other clients, and needs the exact list. Choose access.log, type 203.0.113.45.*download and press Search. It should say 9 of the file's lines match. The bench reads your last search.",
+  "task": "Write one search in access.log that matches the attacker's downloads and nothing else, and run it last.",
+  "hint": "Searching for the address alone also finds the failed sign-ins. Searching for download alone also finds real clients' own downloads. Ask for both on the same line.",
+  "done": "Proved. The search shows the 9 files taken through hetal.shah's account, 8 of them other clients' ITR-Vs. Next in a real firm: reset hetal.shah's password and lock sign-ins after a few failures, fix the portal so a client can only open their own files, delete article.trainee and turn off SSH passwords on portal01, tell the 8 clients and report to CERT-In within 6 hours, and keep the logs for the report.",
+  "checks": [
+   {"at": "file", "eq": "access.log", "why": "Your last search wasn't in access.log. Choose access.log in File and search again."},
+   {"at": "n", "eq": 9, "why": "Your last search doesn't match exactly the attacker's 9 downloads. It must find the address 203.0.113.45 and download on the same line."}
+  ]
+ }
+}

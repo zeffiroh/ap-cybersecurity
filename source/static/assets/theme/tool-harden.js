@@ -82,7 +82,8 @@
     var init = F.saved || {};
     if (init.edited && typeof init.edited === "object") edited = init.edited;
     function text(n) { return edited[n] != null ? edited[n] : files[n]; }
-    function keep() { F.remember({ edited: edited, file: cur }); }
+    function share(n) { if (files[n] != null) K.shared("cfg", files[n], edited[n] != null && edited[n] !== files[n] ? edited[n] : null); }
+    function keep() { F.remember({ edited: edited, file: cur }); share(cur); }
     function open(n) { cur = n; F.r("text").value = text(n) || ""; }
     F.r("file").addEventListener("change", function () { open(this.value); keep(); });
     F.r("text").addEventListener("input", function () { edited[cur] = F.r("text").value; keep(); });
@@ -113,6 +114,7 @@
       F.r("file").innerHTML = names.map(function (n) { return '<option value="' + K.esc(n) + '">' + K.esc(n) + "</option>"; }).join("");
       F.note(names.length + " config files");
       if (!names.length) { F.msg("No config files I know how to check in this case."); F.r("go").disabled = true; return; }
+      names.forEach(function (n) { if (edited[n] != null) share(n); });
       open(init.file && files[init.file] ? init.file : names[0]);
       F.r("file").value = cur;
     }).catch(function () { F.note(""); F.msg("The files didn't load.", true); });

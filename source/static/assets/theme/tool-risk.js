@@ -33,7 +33,7 @@
     var F = K.frame(el, ctx, {
       title: "Risk register", cls: "trk-box",
       body: '<div class="tl-scroll" style="max-height:none"><table class="tl-table" data-r="tbl"></table></div><div class="tl-row" style="margin-top:6px"><button type="button" class="btn" data-r="add">Add a risk</button>' +
-        '<button type="button" class="btn" data-r="ex">Load examples</button></div><div class="tl-cols"><div class="trk-heat" data-r="heat"></div><ul data-r="probs" style="font-size:12.5px"></ul></div>',
+        '<button type="button" class="btn" data-r="ex">Load examples</button><button type="button" class="btn" data-r="scan" hidden>Add from the scanner</button></div><div class="tl-cols"><div class="trk-heat" data-r="heat"></div><ul data-r="probs" style="font-size:12.5px"></ul></div>',
       actions: '<button type="button" class="btn dark" data-r="done">Check the register</button><button type="button" class="btn" data-r="csv">Download CSV</button>',
       showLabel: "Show the recorded register",
       show: function (a) { if (Array.isArray(a.rows)) { rows = a.rows.map(norm); draw(); } }
@@ -81,12 +81,23 @@
       F.msg(rows.length + " risks, " + high + " high. " + (p.length ? p.length + " things to fix in the register." : "Every risk has an owner, a treatment and a date."));
       F.ready({ rows: rows, n: high, blank: [] }, "Risk register: " + rows.length + " risks, " + high + " high");
     });
+    var sent = [];
+    F.r("scan").addEventListener("click", function () {
+      var have = rows.map(function (r) { return r.asset + "|" + r.weakness; });
+      var add = sent.filter(function (r) { return have.indexOf(r.asset + "|" + r.weakness) < 0; }).map(norm);
+      if (!add.length) { F.msg("The scanner's accepted risks are already in the register."); return; }
+      rows = rows.concat(add); keep(); draw();
+      var high = add.filter(function (r) { return r.likelihood * r.impact >= 15; }).length;
+      F.msg("Added " + add.length + " accepted risk" + (add.length === 1 ? "" : "s") + " from the Vulnerability scanner." + (high ? " " + high + " of them " + (high === 1 ? "is" : "are") + " high: accepting a high risk needs sign-off from leadership and a short review date." : " Check each has the right owner and review date."), high > 0);
+    });
     var init = F.saved || F.st;
     F.note("Loading…");
     F.files().then(function (fs) {
-      var files = K.textFiles(fs), csvName = Object.keys(files).filter(function (n) { return /risk.*\.csv$/i.test(n); })[0];
+      var files = K.textFiles(fs), csvName = Object.keys(files).filter(function (n) { return /risk.*\.csv$/i.test(n); })[0], got = K.shared("risk", K.caseKey(files));
+      sent = got && Array.isArray(got.rows) ? got.rows : [];
+      F.r("scan").hidden = !sent.length;
       rows = Array.isArray(init.rows) ? init.rows.map(norm) : csvName ? K.csv(files[csvName]).map(norm) : [];
-      F.note(csvName ? "from " + csvName : "");
+      F.note((csvName ? "from " + csvName : "") + (sent.length ? (csvName ? ", " : "") + sent.length + " accepted risk" + (sent.length === 1 ? "" : "s") + " waiting from the Vulnerability scanner" : ""));
       draw();
     }, function () { rows = Array.isArray(init.rows) ? init.rows.map(norm) : []; draw(); });
   }

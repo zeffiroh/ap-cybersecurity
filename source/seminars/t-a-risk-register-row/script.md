@@ -18,11 +18,11 @@ On screen: the step text.
 
 ## 2. Build the risk register
 
-The product team's first register has holes. Some rows have no owner, some have no treatment, and one high risk is accepted with nobody's name on it. Each row needs: the asset, the threat, the weakness, a likelihood and an impact from one to five, a treatment, a control, an owner and a date. Likelihood times impact gives the score, and fifteen or more is high. The risk tool checks every row and flags any high risk that's accepted without sign-off. Watch it load the fixed register.
+The product team's first register has holes. Some rows have no owner, some have no treatment, and one high risk is accepted with nobody's name on it. Each row needs the asset, the threat and the weakness. Then a likelihood and an impact, each from one to five. And then a treatment, a control, an owner and a date. Likelihood times impact gives the score, and fifteen or more is high. The risk tool checks every row and flags any high risk that's accepted without sign-off. Watch it load the fixed register.
 
 *After it runs:*
 
-Let's read it from the top. The Fees API can be sent a fake payment confirmation, because the payment webhook isn't signed. Likelihood five, impact five, score twenty-five, the worst risk here. Treatment: mitigate, by verifying the payment gateway's signature and confirming with the gateway. Owner Sana Pillai, due the first of December, before launch. Next, the fee amount changed by the parent, sixteen. Then two at fifteen: refund fraud through a stolen staff login on the admin console, and an exploit of the outdated web framework. Four high risks, sitting in the red corner of the heat map. Notice every row now has a named person and a date. And look at treatment. Accept is a real choice, but it belongs to someone senior enough to pay for the consequence. A high risk accepted without leadership's sign-off is the tool's red flag, because it usually means nobody actually decided. Answer the question: four high risks.
+Let's read it from the top. The Fees API can be sent a fake payment confirmation, because the payment webhook isn't signed. Likelihood five, impact five, score twenty-five, the worst risk here. Treatment: mitigate, by verifying the payment gateway's signature and confirming with the gateway. Owner Sana Pillai, due the first of December, before launch. Next, the fee amount changed by the parent, sixteen. Then two at fifteen: refund fraud through a stolen staff login on the admin console, and an exploit of the outdated web framework. Four high risks, sitting in the red corner of the heat map. Notice every row now has a named person and a date. And look at treatment. Accept is a real choice, but it belongs to someone senior enough to pay for the consequence. A high risk accepted without leadership's sign-off is the tool's red flag, because it usually means nobody actually decided. So the answer to the question is four high risks.
 
 On screen: the step text, the risk tool with the model answer.
 
@@ -42,6 +42,6 @@ To recap. Every risk needs a score, a treatment, a control, an owner and a date.
 0:00 Opening
 0:29 1. The setting
 0:49 2. Build the risk register
-2:34 3. Where next
-3:02 Wrap-up
+2:37 3. Where next
+3:05 Wrap-up
 ```

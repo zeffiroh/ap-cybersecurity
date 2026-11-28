@@ -31,7 +31,8 @@
         try {
           vm = new global.V86({ wasm_path: LINUX + "v86.wasm", memory_size: 128 * 1024 * 1024, vga_memory_size: 2 * 1024 * 1024,
             bios: { url: LINUX + "seabios.bin" }, vga_bios: { url: LINUX + "vgabios.bin" }, bzimage: { url: IMG + "buildroot-bzimage68.bin" },
-            cmdline: "tsc=reliable mitigations=off random.trust_cpu=on", filesystem: {}, autostart: true });
+            cmdline: "tsc=reliable mitigations=off random.trust_cpu=on", filesystem: {}, autostart: true,
+            disable_mouse: true, disable_keyboard: true });
         } catch (e) { bad(e); return; }
         waitPrompt = ok;
         vm.add_listener("serial0-output-byte", function (b) {
@@ -250,6 +251,13 @@
     });
   }
 
+  function netFile(id, name) {
+    return manifest(id).then(function (m) {
+      var f = "net/" + String(name || "").replace(/^\/+|\.\.+/g, "");
+      return m.files.indexOf(f) < 0 ? null : body(m, f);
+    }).catch(function () { return null; });
+  }
+
   var batch = 0;
   function viaShare(dest, bodies) {
     if (!vm || !vm.create_file) return Promise.reject(new Error("no share"));
@@ -315,5 +323,5 @@
   }
 
   global.AayatVM = { boot: boot, shell: shell, stop: stop, installCase: installCase, manifest: manifest, cases: cases,
-    caseFiles: caseFiles, useCase: useCase, send: send, onOutput: onOutput, busy: busy, restart: restart, root: ROOT };
+    caseFiles: caseFiles, netFile: netFile, useCase: useCase, send: send, onOutput: onOutput, busy: busy, restart: restart, root: ROOT };
 })(window);

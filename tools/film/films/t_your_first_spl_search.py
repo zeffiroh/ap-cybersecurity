@@ -12,7 +12,7 @@ GO = [0.809, 0.375]
 def search(text):
     return [
         {"point": BOX, "in": "web", "secs": 0.7, "click": True},
-        {"use": "web", "at": BOX, "keys": ["ctrl+a"], "type": text, "enter": True, "cps": 22, "wait": 4},
+        {"use": "web", "at": BOX, "keys": ["ctrl+a"], "type": text, "enter": True, "cps": 30, "wait": 4},
     ]
 
 
@@ -43,7 +43,8 @@ scenes = [
  chapter("2. SPL: count, then pivot"),
  say(count["say"]),
  {"open": ["firefox-esr", "--new-window", APP], "window": "Mozilla Firefox|Playground|playground", "as": "web", "geometry": [60, 50, 1800, 960], "timeout": 60, "settle": 5},
- wait(30),
+ after("While it opens: this is our own SIEM search program, the same one you'll use in the Hacker Room. Before I type, here's the first search in plain words. Take the syslog events where the action is failure. Count them for each source address. And sort by that count, biggest first."),
+ wait(6),
  {"use": "web", "at": [0.5, 0.35], "keys": ["ctrl+minus"], "wait": 1.5},
  {"use": "web", "at": [0.5, 0.35], "keys": ["ctrl+minus"], "wait": 1.5},
  {"use": "web", "at": [0.5, 0.35], "keys": ["ctrl+minus"], "wait": 1.5},

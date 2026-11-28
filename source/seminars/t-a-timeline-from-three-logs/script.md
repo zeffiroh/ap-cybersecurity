@@ -1,6 +1,6 @@
 # Lecture script: Build a timeline from three logs
 
-Free tutorial · about 15 minutes of lab work · about 3 minutes of narration
+Free tutorial · about 15 minutes of lab work · about 4 minutes of narration
 
 This is what `python tools/teach.py demo t-a-timeline-from-three-logs` plays and captions, word for word, and what the voice studio
 (`python tools/teach.py voice t-a-timeline-from-three-logs`) shows you to read. Edit the words in seminar.json, then run
@@ -22,7 +22,7 @@ The merged timeline reads all the logs together and sorts every event by time. N
 
 *After it runs:*
 
-Let's read the starred events in order. At 22:43 the VPN log shows a failed login for s.kale from an outside address, a bad password. At 22:44:10, a success for the same account, and MFA says not enrolled. That's the way in: one password and no second factor. At 22:52 the workstation eng-ws14 logs a remote desktop logon for s.kale, coming from the address the VPN gave out. The attacker is now on an engineering PC. At 23:05 Sysmon records rundll32 opening lsass, the process that holds logged-in users' credentials, with full access. That's credential theft. At 23:20:03 the file server fs02 logs a network logon from ENG-WS14 as adm.rjoshi, an admin account, with special privileges. So the stolen credentials worked. Six seconds later fs02 installs a new service, WinUpdSvc, a name made to look like Windows Update. At 23:41 the shadow copies are deleted with vssadmin, so Windows can't restore old versions, and at 23:42 locker.exe starts encrypting D colon Shares. And the VPN session, when the admin finally closed it, had sent out about one point eight gigabytes. That means data was probably copied out before encryption. Download the timeline when you've starred it. Answer the questions: 22:44:10, and the account s.kale.
+Let's read the starred events in order. At 22:43 the VPN log shows a failed login for s.kale from an outside address, a bad password. At 22:44:10, a success for the same account, and MFA says not enrolled. That's the way in: one password and no second factor. At 22:52 the workstation eng-ws14 logs a remote desktop logon for s.kale, coming from the address the VPN gave out. The attacker is now on an engineering PC. At 23:05 Sysmon records rundll32 using comsvcs.dll to dump the memory of lsass, the process that holds logged-in users' credentials, into a file. That's credential theft. At 23:20:03 the file server fs02 logs a network logon as adm.rjoshi, an admin account, from 10.50.2.14, which is eng-ws14. It gets special privileges. So the stolen credentials worked. Six seconds later fs02 installs a new service, WinUpdSvc, a name made to look like Windows Update. At 23:41 the shadow copies are deleted with vssadmin, so Windows can't restore old versions, and at 23:42 locker.exe starts encrypting the Shares folder on the D drive. And the VPN session, when the admin finally closed it, had sent out about one point eight gigabytes. That means data was probably copied out before encryption. Download the timeline when you've starred it. And the answers to the questions: 22:44:10, and the account s.kale.
 
 On screen: the step text, the timeline tool with the model answer.
 
@@ -42,6 +42,6 @@ To recap. Put every log on one clock, in one time zone. Read the events in order
 0:00 Opening
 0:31 1. The setting
 1:00 2. Rebuild the night on one timeline
-2:51 3. Where next
-3:20 Wrap-up
+2:58 3. Where next
+3:27 Wrap-up
 ```

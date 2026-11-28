@@ -1,6 +1,6 @@
 # Lecture script: Incident response: ransomware, lateral movement and memory
 
-Seminar 5 · about 360 minutes of lab work · about 14 minutes of narration
+Seminar 5 · about 360 minutes of lab work · about 15 minutes of narration
 
 This is what `python tools/teach.py demo s05-incident-response` plays and captions, word for word, and what the voice studio
 (`python tools/teach.py voice s05-incident-response`) shows you to read. Edit the words in seminar.json, then run
@@ -86,9 +86,9 @@ Step eight: decide under pressure. Responders make calls before they have all th
 
 *After it runs:*
 
-The best path scores ten. The first call: pull the network cable, cut the VPN session, and keep the machines powered on. Isolate, don't power off, because memory is evidence, and you've just seen how much the memory image told us. The other calls: don't restore before the way in is closed, or the attacker simply comes back. Start the CERT-In clock correctly: the tabletop says Garnet noticed at 00:31 UTC, when the incident team was called, so the report is due by 06:31 UTC, with what you know, not six hours after the investigation finishes. Treat the 1.8 gigabytes as stolen until you can show otherwise. And the managing director's hardest call is usually the ransom. Write one line for each decision on why you made it.
+The best path scores ten. The first call: pull the network cable, cut the VPN session, and keep the machines powered on. Isolate, don't power off, because memory is evidence, and you've just seen how much the memory image told us. The other calls: don't restore before the way in is closed, or the attacker simply comes back. Start the CERT-In clock correctly: the tabletop says Garnet noticed at 00:31 UTC, when the incident team was called, so the report is due by 06:31 UTC, with what you know, not six hours after the investigation finishes. Treat the 1.8 gigabytes as stolen until you can show otherwise. And the managing director's hardest call is usually the ransom. Write one line for each decision on why you made it. Then make that first call for real, in the EDR console. Give each of the eight detections a verdict: every one of them is the attacker. Isolate eng-ws14 and fs02. The console warns you that fs02 is a server everyone uses, and it's right to: write in the ticket that the service owner agreed. Kill the attacker's cmd.exe and px.exe on eng-ws14, and WinUpdSvc and the locker on fs02. Then quarantine their files, because a process you kill while its file is still on disk comes back with the service at the next boot. The Response log keeps every action with its time, and it goes into your technical annex.
 
-On screen: the step text, the tabletop tool with the model answer.
+On screen: the step text, the tabletop, edr tools with the model answer.
 
 ## 9. Write the executive summary and the technical annex
 
@@ -126,7 +126,7 @@ That's a full incident, from custody to the boardroom. One password with no seco
 8:11 6. The file server: how they arrived
 9:45 7. Map the attack to ATT&CK
 11:10 8. Decide under pressure
-12:32 9. Write the executive summary and the technical annex
-13:51 10. Hand in
-14:20 Wrap-up
+13:20 9. Write the executive summary and the technical annex
+14:38 10. Hand in
+15:07 Wrap-up
 ```

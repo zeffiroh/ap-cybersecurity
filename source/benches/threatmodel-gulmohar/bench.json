@@ -1,0 +1,98 @@
+{
+ "program": "threatmodel",
+ "title": "Gulmohar Bank: a pigmy deposit app before it goes live",
+ "level": "Beginner",
+ "org": "Gulmohar Nagari Sahakari Bank, an urban co-operative bank in Nashik with 14 daily deposit agents on a phone app",
+ "intro": "Gulmohar's 14 daily deposit agents collect cash from shopkeepers every day and record it on a phone app. The board wants the app on every agent's phone next month, and the auditor wants a threat model first. Load the system into the Threat model program, find the three real weaknesses in the vendor's design, check the auditor's two worries, and write each threat with its fix in the right STRIDE box.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Threat model program on the bench",
+   "walk": "Press Open the Threat model at the top of this window. Then click README.txt in the Evidence list below: it is the IT officer's request and the auditor's two worries.",
+   "task": "Open the Threat model program on Gulmohar's bench and read the IT request (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "load",
+   "title": "Load Gulmohar's system and list the threats",
+   "walk": "Click model.txt in the Evidence list, select all of it and copy it. In the Threat model, stay on the STRIDE tab, delete the shop example in the box and paste. Press List the threats. The message under the buttons says how many elements it read. Then count the boxes under Collections database.",
+   "task": "Put model.txt into the STRIDE box, list the threats, and see how many threats a data store gets.",
+   "hint": "The program counts every line, boundaries too. A data store gets four STRIDE letters (T, R, I, D): people don't log in to a database, so S and E belong to the program in front of it.",
+   "ask": [
+    ["How many elements does the program say it read?", ["15", "fifteen"]],
+    ["How many STRIDE boxes does Collections database get?", ["4", "four"]]
+   ]
+  },
+  {
+   "id": "tree",
+   "title": "Find the cheapest way to steal",
+   "walk": "Click the Attack tree tab. Delete the example, copy attack-tree.txt from the Evidence list and paste it. Press Find the cheapest attack. Read the cost and the two steps under it.",
+   "task": "Put attack-tree.txt into the Attack tree tab and find the cheapest attack and its cost.",
+   "hint": "Under OR the attacker picks the cheapest branch. Under AND they need every step, so the costs add up.",
+   "ask": [
+    ["What does the cheapest attack cost?", ["2", "two"]],
+    ["Until what time can the agent edit the entry down on that path?", ["18:00", "1800", "6 pm", "6pm", "18.00"]]
+   ]
+  },
+  {
+   "id": "spoof",
+   "title": "Who is the API really talking to?",
+   "walk": "Click system-design.txt in the Evidence list and read part 2, the last point. Then in the Threat model, back on the STRIDE tab, find the S (Spoofing) box under Collection API.",
+   "task": "Read how the app proves which agent is sending a collection, and decide which STRIDE box that weakness goes in.",
+   "hint": "If every copy of the app has the same key, the key proves 'this is our app', not 'this is agent A07'. A field the sender fills in is not proof of who they are.",
+   "ask": [
+    ["How many agents' apps share the same API key?", ["14", "fourteen", "all 14", "all"]],
+    ["Which field does the API trust to know which agent sent a record?", ["agent_id", "agent id"]]
+   ]
+  },
+  {
+   "id": "edits",
+   "title": "Can an agent change the amount afterwards?",
+   "walk": "In system-design.txt read part 3, Edit entry. Then look at the T (Tampering) box under Collections database and the R (Repudiation) box under Collection API.",
+   "task": "Find what happens to the old amount when an agent edits a collection, and which two STRIDE boxes this belongs in.",
+   "hint": "Changing a stored amount is tampering. Doing it with no record of who changed what, so nobody can prove it later, is repudiation.",
+   "ask": [
+    ["When an agent edits an amount, is the old amount kept anywhere? (yes or no)", ["no"]]
+   ]
+  },
+  {
+   "id": "phone",
+   "title": "What is on a lost phone?",
+   "walk": "In system-design.txt read part 2, Offline mode. Then look at the I (Information disclosure) box under Collection app.",
+   "task": "Find where the app keeps the agent's route on the phone and in what form.",
+   "hint": "A phone gets lost or borrowed. Anything in a plain file on the SD card can be read by anyone who has the phone or any app allowed to read storage.",
+   "ask": [
+    ["In which file does the app keep the agent's route? Give the file name.", ["route.json", "/sdcard/GulmoharCollect/route.json", "sdcard/GulmoharCollect/route.json"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Check the auditor's two worries",
+   "walk": "Read part 3 of system-design.txt again: the HTTPS point and the SMS receipt point. Compare them with worries a and b in README.txt.",
+   "task": "Decide whether the open port 80 and an SMS provider outage are real weaknesses in this design.",
+   "hint": "An open port isn't a weakness by itself: what does it do? A threat that the design already handles goes in the model with its control, but it isn't one of the gaps to fix.",
+   "ask": [
+    ["Port 80 only sends a redirect. To which port?", ["443"]],
+    ["For how many hours does the API retry an SMS receipt?", ["24", "twenty-four", "twenty four"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: write the threats and fixes into the model",
+  "walk": "On the STRIDE tab, write how it could happen and what stops it in these four boxes. Collection API, S: one shared key and a trusted agent_id let anyone with a copy of the app post as any agent; fix: each agent signs in with their own account and the API takes the agent from the sign-in, not from a field. Collections database, T: an agent can edit Rs 2,000 down to Rs 200 before 18:00; fix: no edits once the receipt is sent, corrections only by the branch, and the old amount is kept. Collection API, R: edits aren't logged; fix: log every save and edit with agent, time, old and new amount. Collection app, I: the whole route is in plain route.json on the SD card; fix: keep it encrypted inside the app, only today's route, and wipe a lost phone remotely. Then press Check the model.",
+  "task": "Write the three real weaknesses, each with its fix, in the STRIDE boxes they belong in (the edit weakness needs two boxes), then press Check the model.",
+  "hint": "Spoofing is about proving who someone is. Tampering is changing data. Repudiation is being able to deny it later. Information disclosure is data seen by the wrong people. The auditor's two worries are already handled, so they aren't part of the fix.",
+  "done": "Modelled. The three gaps are written down with their fixes, and the auditor's two worries are shown to be handled already. Next in a real bank: send the four fixes to Panchavati Softech as must-haves before go-live, ask for the edit log and per-agent sign-in in the next build, and test them again before the app reaches all 14 agents.",
+  "checks": [
+   {"at": "notes", "has": ["Collection API|S"], "why": "The shared API key isn't in the model. Write it in the S (Spoofing) box under Collection API: one key in every app, and the API believes whatever agent_id the app sends."},
+   {"at": "notes", "has": ["Collections database|T", "Collection API|R"], "why": "The edit-down fraud isn't fully in the model. It needs the T (Tampering) box under Collections database (the old amount is overwritten) and the R (Repudiation) box under Collection API (no edit is logged)."},
+   {"at": "notes", "has": ["Collection app|I"], "why": "The lost-phone problem isn't in the model. Write it in the I (Information disclosure) box under Collection app: the whole route is in plain route.json on the SD card."}
+  ]
+ }
+}

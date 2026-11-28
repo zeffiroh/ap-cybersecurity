@@ -22,7 +22,7 @@ Here's the weakness. When you log in, the shop puts the email you type straight 
 
 *After it runs:*
 
-The request is a POST to /api/login, with the email admin@nimbu.shop followed by a quote and two dashes, and any password at all. The response is 200 OK, and the body says we're logged in, with the admin role. That's the proof. We don't browse around as admin or change anything. One request, recorded, and stop. Now write it up the way a developer can use it: the request, the response status, the role you got, and why it works, the query the server built. Then the fix, in one line: use a parameterised query, where the email is sent to the database as data and can never become part of the SQL command. In the SQL injection lab you can see both versions side by side. And the retest: after the fix, the same request should get 401, not authorised. A finding isn't finished until the retest passes. Try the mission Log in as the admin in Hack the shop too. Answer the question: the injected login gets 200.
+The request is a POST to /api/login, with the email admin@nimbu.shop followed by a quote and two dashes, and any password at all. The response is 200 OK, and the body says we're logged in, with the admin role. That's the proof. We don't browse around as admin or change anything. One request, recorded, and stop. Now write it up the way a developer can use it. Give the request, the response status and the role you got. Then say why it works: the query the server built. Then the fix, in one line: use a parameterised query, where the email is sent to the database as data and can never become part of the SQL command. In the SQL injection lab you can see both versions side by side. And the retest: after the fix, the same request should get 401, which means not authorised. A finding isn't finished until the retest passes. In Hack the shop, try the mission called Log in as the admin. And the answer to the question: the injected login gets 200.
 
 On screen: the step text, the proxy tool with the model answer.
 
@@ -42,6 +42,6 @@ To recap. Get written permission, and read it. Prove a finding with the smallest
 0:00 Opening
 0:34 1. The setting
 1:03 2. Finding 1: a login that trusts what you type
-2:56 3. Where next
-3:26 Wrap-up
+2:59 3. Where next
+3:29 Wrap-up
 ```

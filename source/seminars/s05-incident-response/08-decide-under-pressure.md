@@ -10,6 +10,22 @@ Responders make calls before they have all the facts. Play the tabletop as the i
 - [ ] Play it again as the managing director: which call is hardest from that seat?
 - [ ] For each decision, one line on why
 
+Now make the first call for real. In the EDR console, cut both machines off the network without switching them off, stop the attacker's programs, and lock their files away so nothing starts them again. fs02 is the file server everyone in Garnet uses: the console will warn you, so write in the ticket that the service owner agreed. Every action lands in the Response log; that log goes into your technical annex.
+
+```tool edr
+{"isolate": ["eng-ws14", "fs02"], "kill": ["eng-ws14|6344", "eng-ws14|6790", "fs02|4410", "fs02|4601"], "quarantine": ["eng-ws14|C:\\Users\\Public\\r\\nt.exe", "eng-ws14|C:\\Users\\Public\\r\\px.exe", "fs02|C:\\Windows\\WinUpdSvc.exe", "fs02|C:\\ProgramData\\gpe\\locker.exe"], "verdicts": {"eng-ws14|6511": "tp", "eng-ws14|6630": "tp", "eng-ws14|6711": "tp", "eng-ws14|6790": "tp", "fs02|4512": "tp", "fs02|4514": "tp", "fs02|4530": "tp", "fs02|4601": "tp"}, "n": 18, "blank": ["isolate", "kill", "quarantine", "verdicts"]}
+```
+
+- [ ] Give every detection a verdict
+- [ ] Isolate eng-ws14 and fs02, and note who agreed to fs02
+- [ ] Kill the attacker's cmd.exe and remote-run tool on eng-ws14, and the fake service and the locker on fs02
+- [ ] Quarantine the files that would start it all again
+- [ ] Copy the Response log into your notes for the technical annex
+
 > Hint: Isolate, don't power off: memory is evidence. And the six-hour CERT-In clock starts when you noticed, not when you finish investigating.
 
+> Hint: Killing a process stops it once. If its file is still on disk and a service or task points at it, it comes back. That is why WinUpdSvc.exe is quarantined as well as killed.
+
 ?> What is the best score you can get in the tabletop? :: 10
+
+?> Which file on fs02 would start the attack again at the next boot if you only killed the processes? :: C:\Windows\WinUpdSvc.exe

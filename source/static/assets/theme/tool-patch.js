@@ -103,7 +103,13 @@
     calc();
     if (F.st.a) { F.r("vec").value = ""; F.r("score").textContent = ""; } else show();
     F.note("Loading…");
-    F.files().then(function (fs) { rows = list(K.textFiles(fs)); F.note(rows.length ? rows.length + " vulnerabilities in the case" : "calculator"); }).catch(function () { F.note(""); });
+    F.files().then(function (fs) {
+      var tf = K.textFiles(fs), sent = K.shared("scan", K.caseKey(tf)), extra = {};
+      if (sent && typeof sent.csv === "string") extra["scanner/sent-findings.csv"] = sent.csv;
+      rows = list(Object.assign({}, tf, extra));
+      var fromScan = rows.filter(function (r) { return r.file === "scanner/sent-findings.csv"; }).length;
+      F.note(rows.length ? rows.length + " vulnerabilities in the case" + (fromScan ? ", " + fromScan + " sent from the Vulnerability scanner" : "") : "calculator");
+    }).catch(function () { F.note(""); });
   }
 
   global.AayatTools.register({ id: "patch", title: "CVSS and patch priority", console: true, group: "Security engineer", mount: mount, score: score, parseVector: parseVector, vector: vector, list: list });

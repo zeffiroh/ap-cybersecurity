@@ -18,11 +18,11 @@ On screen: the step text.
 
 ## 2. Scan for secrets, vulnerable packages and unsafe settings
 
-The scanner looks in three places. Secrets: keys and passwords in the files and in the Git history. Dependencies: package versions with known security advisories. And configuration: the Dockerfile, Kubernetes and Terraform files that decide how the app runs. Scan everything, then read each tab.
+The scanner looks in three places. First, secrets: keys and passwords, in the files and in the Git history. Second, dependencies: package versions with known security advisories. And third, configuration: the Dockerfile, Kubernetes and Terraform files that decide how the app runs. Scan everything, then read each tab.
 
 *After it runs:*
 
-Twenty-six findings: seven secrets, five dependency problems and fourteen configuration issues. Start with secrets. Some are in the current files, and one is only in the history. The patch removed a cloud key from deploy.sh, but the line starting with a minus sign, the removed line, still holds the key. Anyone who clones the repository can read it. Look up its key ID in cloud audit.json: it belongs to ci-deployer, the account the build pipeline uses. Deleting a secret never un-leaks it. You must revoke it and issue a new one. Now the false positives. A CI variable or a Terraform variable is a pointer to a secret stored somewhere safe, not the secret itself. Three of the secret findings are like that. Marking them correctly matters, because a scanner full of noise gets ignored. In the dependencies tab, one package has a critical advisory, pyyaml, and the tab shows the fixed version to upgrade to. In configuration, sort by severity and fix the critical ones first. Answer the questions: ci-deployer, pyyaml, and three false positives.
+Twenty-six findings: seven secrets, five dependency problems and fourteen configuration issues. Start with secrets. Some are in the current files, and one is only in the history. The patch removed a cloud key from deploy.sh, but the line starting with a minus sign, the removed line, still holds the key. Anyone who clones the repository can read it. Look up its key ID in the cloud audit log. It belongs to ci-deployer, the account the build pipeline uses. Deleting a secret never un-leaks it. You must revoke it and issue a new one. Now the false positives. A CI variable or a Terraform variable is a pointer to a secret stored somewhere safe, not the secret itself. Three of the secret findings are like that. Marking them correctly matters, because a scanner full of noise gets ignored. In the dependencies tab, one package has a critical advisory, pyyaml, and the tab shows the fixed version to upgrade to. In configuration, sort by severity and fix the critical ones first. So the answers are ci-deployer, pyyaml, and three false positives.
 
 On screen: the step text, the codescan tool with the model answer.
 
@@ -42,6 +42,6 @@ To recap. Scan the history, not just today's files. A leaked secret must be revo
 0:00 Opening
 0:31 1. The setting
 0:48 2. Scan for secrets, vulnerable packages and unsafe settings
-2:24 3. Where next
-2:53 Wrap-up
+2:26 3. Where next
+2:56 Wrap-up
 ```

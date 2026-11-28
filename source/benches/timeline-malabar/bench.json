@@ -1,0 +1,93 @@
+{
+ "program": "timeline",
+ "title": "Malabar Spice Kitchen: lunch money that went to the wrong UPI ID",
+ "level": "Beginner",
+ "org": "Malabar Spice Kitchen, a restaurant in Kochi with its own online ordering site, 2 admin users",
+ "intro": "Monday 23 November, lunchtime. Seven online orders show as paid, but none of the money reached the restaurant's bank: it went to another UPI ID. The owner says he changed nothing. Three logs keep time in two different ways. Put them in one timeline, find what happened and when, and star the events that tell the story.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the timeline check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Merged timeline on the bench",
+   "walk": "Press Open the Merged timeline at the top of this window. It opens on Malabar's three logs, not on a case. Read README.txt in the Evidence list below first: it says which log keeps which time.",
+   "task": "Open the Merged timeline on Malabar's logs and read the owner's note (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "merge",
+   "title": "One list, one clock",
+   "walk": "The note at the top right of the timeline says how many events have a time and how many sources it merged. The tick boxes under the filters are the sources. Every time in the Time (UTC) column has been turned into UTC, whatever the log wrote.",
+   "task": "Find how many sources the timeline merged and how many events have a time.",
+   "hint": "The web server and the bank write Indian time (+0530); the order app writes UTC. The timeline turns them all into UTC so they line up.",
+   "ask": [
+    ["How many sources does the timeline merge?", ["3", "three"]],
+    ["How many events with a time does it show?", ["116"]]
+   ]
+  },
+  {
+   "id": "attacker",
+   "title": "Follow the address that broke in",
+   "walk": "Type 198.51.100.23 in Contains and press Show. The message under the buttons gives the count. Read down: a run of failed admin_login lines from orderapp.jsonl (401 in access.log), then one success. The user field in orderapp.jsonl names the account. The Time (UTC) of the success is the third answer. The access.log line at the same moment shows the Indian date and time inside [ ].",
+   "task": "Show only the events from 198.51.100.23. Count them, and find which account it signed in as and when, in UTC and in Kochi's date.",
+   "hint": "Nine failures four seconds apart, then a success, is a script guessing a password, not a person mistyping.",
+   "ask": [
+    ["How many events does the timeline show from 198.51.100.23?", ["24", "twenty-four", "twenty four"]],
+    ["Which account did it sign in as?", ["anil"]],
+    ["At what time, in UTC, did its sign-in succeed?", ["20:44:44", "20:44", "2026-11-22 20:44:44", "2026-11-22 20:44", "2026-11-22 20:44:44z", "20:44:44z", "20:44:44 utc"]],
+    ["In Kochi, on which date in November was that? Give the day number.", ["23", "23 november", "23 nov", "2026-11-23", "23/11/2026", "23-11-2026", "monday 23 november"]]
+   ]
+  },
+  {
+   "id": "payee",
+   "title": "What did the attacker change?",
+   "walk": "Type upi_payee in Contains and press Show. One settings_change line from orderapp.jsonl: read old and new. Then type quickwallet and press Show: the settings change, then every order_paid to the new UPI ID. Count the order_paid lines and add up their amount values.",
+   "task": "Find the setting the attacker changed, the new UPI ID, how many customer payments went to it and how much money that was.",
+   "hint": "Each order_paid line has payee and amount. Leave out the settings_change line when you count payments.",
+   "ask": [
+    ["Which UPI ID did the attacker put in?", ["malabarspice.pay@quickwallet"]],
+    ["How many customer payments went to that UPI ID?", ["7", "seven"]],
+    ["How many rupees in all did those customers pay to it?", ["5330", "5,330", "rs 5330", "rs 5,330", "rs. 5330", "rs. 5,330", "₹5330", "₹5,330", "5330 rupees"]]
+   ]
+  },
+  {
+   "id": "bank",
+   "title": "Where the money stopped",
+   "walk": "Clear Contains and press Show. Untick access.log so only orderapp.jsonl and upi-settlements.csv show. Each settlement line has a UTR; find the last one, then the order_paid line with the same utr just above it. Its order number is the answer.",
+   "task": "Match the bank's settlement lines to the order app's payments by UTR, and find the last order whose money reached the restaurant.",
+   "hint": "A UTR is the bank's reference for one UPI payment. The same UTR in two logs is the same payment.",
+   "ask": [
+    ["Which order was the last one whose money reached Malabar's bank?", ["MS-1122-036"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Rule out the two things that look odd but aren't",
+   "walk": "Type /health in Contains and press Show: one address calls it every 30 minutes, day and night. Then type 203.0.113.40 and press Show: a sign-in to /admin on Sunday evening, a POST to /admin/menu and a settings_change for the biryani price. Compare both with README.txt.",
+   "task": "Show that the /health calls and Sunday evening's admin sign-in are the normal ones README.txt describes.",
+   "hint": "A monitor calls the same page on a fixed beat. An admin sign-in is normal when the right person makes it from the right place and changes what they're meant to.",
+   "ask": [
+    ["Which address calls /health every 30 minutes?", ["192.0.2.10"]],
+    ["Who signed in to the admin pages from 203.0.113.40 on Sunday?", ["rekha"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: star the five events that tell the story",
+  "walk": "Clear Contains and tick every source again, then press Show. Click the star on each of these: in orderapp.jsonl, the first admin_login failure for anil from 198.51.100.23 (20:44:05), the admin_login success (20:44:44), the settings_change for upi_payee (20:47:02) and the first order_paid to malabarspice.pay@quickwallet (MS-1123-001, 2026-11-23 06:14:42); and in upi-settlements.csv, the last settlement (UTR3326K7PV, 2026-11-22 15:24:35). Don't star the /health calls or anything Rekha did. Tick Key events only to check your five, then press Save the key events.",
+  "task": "Star the five events a report needs: from orderapp.jsonl the first failed sign-in, the successful sign-in, the UPI payee change and the first payment to the new UPI ID; from upi-settlements.csv the last payment that reached the bank. Leave out the monitor and the manager. Then Save the key events.",
+  "hint": "Use the order app's lines for the break-in: they name the account and the setting. The bank's last settlement shows when the money stopped arriving.",
+  "done": "A timeline another person can check. Next in a real response: put the bank's UPI ID back and lock the admin pages to the restaurant's own address; reset anil's password, turn on two-step sign-in for both admin users and slow down repeated failed sign-ins; tell the bank about the seven diverted payments (UTRs from orderapp.jsonl) and ask them to freeze malabarspice.pay@quickwallet; report it on the national cybercrime helpline 1930 and to CERT-In within 6 hours of noticing; and contact the seven customers.",
+  "checks": [
+   {"at": "keys", "has": ["orderapp.jsonl#15@1795380245", "orderapp.jsonl#24@1795380284"], "why": "The break-in isn't starred: the first failed admin_login for anil from 198.51.100.23 (20:44:05 UTC) and the success at 20:44:44, both in orderapp.jsonl."},
+   {"at": "keys", "has": ["orderapp.jsonl#25@1795380422"], "why": "The change itself isn't starred: the settings_change for upi_payee in orderapp.jsonl at 20:47:02 UTC."},
+   {"at": "keys", "has": ["orderapp.jsonl#27@1795414482", "upi-settlements.csv#6@1795361075"], "why": "The money isn't bracketed: star the last settlement that reached the bank (UTR3326K7PV) and the first order_paid to the new UPI ID (MS-1123-001)."},
+   {"at": "keys", "lacks": ["orderapp.jsonl#13@1795362014", "orderapp.jsonl#14@1795362215", "access.log#24@1795362003", "access.log#25@1795362014", "access.log#26@1795362043", "access.log#27@1795362215", "access.log#28@1795362233"], "why": "Something Rekha did on Sunday is starred. It is the agreed menu change from the restaurant's own connection: unstar it."},
+   {"at": "keys", "lacks": ["access.log#1@1795354207", "access.log#8@1795356007", "access.log#12@1795357807", "access.log#16@1795359607", "access.log#23@1795361407", "access.log#29@1795363207", "access.log#30@1795365007", "access.log#31@1795379407", "access.log#45@1795381207", "access.log#46@1795411807", "access.log#47@1795413607", "access.log#54@1795415407", "access.log#61@1795417207", "access.log#65@1795419007"], "why": "A /health call from the site monitor is starred. It runs every 30 minutes whatever happens: unstar it."}
+  ]
+ }
+}

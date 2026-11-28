@@ -15,7 +15,7 @@
 <p class="meta">Practitioner &middot; about 360 min</p>
 <p>Audit a start-up&#x27;s repository, pipeline and cloud account the way a cloud security engineer does: find leaked secrets (including in Git history), vulnerable packages and unsafe Dockerfile, Kubernetes and Terraform settings, read Trivy, Checkov and Prowler output, cut a leaked key down to least privilege, rank every finding, write the pipeline gate, automate the response, and test a Python check.</p>
 <div class="go"><a class="main" href="../../../notebook.html?ref=rb-sem-s08-cloud-devsecops&amp;runbook=sem-s08-cloud-devsecops">Walkthrough</a><a href="../../../notebook.html?ref=rb-sem-s08-cloud-devsecops--guided&amp;runbook=sem-s08-cloud-devsecops--guided">Practice</a><a href="../../../notebook.html?ref=rb-sem-s08-cloud-devsecops--solo&amp;runbook=sem-s08-cloud-devsecops--solo">Solo</a></div>
-<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>captured/checkov-main-tf.txt</code>, <code>captured/prowler-monsoon-prod.csv</code>, <code>captured/trivy-cart-api.txt</code>, <code>cloud/alerts-cloud.json</code>, <code>cloud/audit.json</code>, <code>cloud/intel.json</code>, <code>cloud/policies.json</code>, <code>findings-register.csv</code>, <code>README.txt</code>, <code>repo/.ci/pipeline.yml</code>, <code>repo/advisories.json</code>, <code>repo/deploy/cart-api.yaml</code>, <code>repo/Dockerfile</code>, <code>repo/git-history.patch</code>, <code>repo/infra/main.tf</code>, <code>repo/package.json</code>, <code>repo/worker/requirements.txt</code>.</p>
+<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>captured/checkov-main-tf.txt</code>, <code>captured/prowler-monsoon-prod.csv</code>, <code>captured/trivy-cart-api.txt</code>, <code>cloud/alerts-cloud.json</code>, <code>cloud/audit.json</code>, <code>cloud/intel.json</code>, <code>cloud/policies.json</code>, <code>findings-register.csv</code>, <code>README.txt</code>, <code>repo/.ci/pipeline.yml</code>, <code>repo/advisories.json</code>, <code>repo/deploy/cart-api.yaml</code>, <code>repo/Dockerfile</code>, <code>repo/git-history.patch</code>, <code>repo/infra/main.tf</code>, <code>repo/package.json</code>, <code>repo/worker/requirements.txt</code>, <code>staging/hosts.txt</code>, <code>staging/scan_creds.txt</code>.</p>
 <h2>1. Map the repository</h2>
 <p>Start with what's there. A repository is code <strong>and</strong> the instructions that build and run it: the Dockerfile, the Kubernetes manifest, the Terraform, the pipeline. Each is a place for a mistake.</p>
 <ul>
@@ -112,11 +112,41 @@ grep -o &#x27;&quot;action&quot;: &quot;[A-Za-z]*&quot;&#x27; audit.json | sort 
 <li>&#9744; Better still: what replaces a long-lived key in CI? (short-lived credentials the CI asks for at deploy time)</li>
 </ul>
 <p><strong>Question:</strong> After the fix, how many normal actions are broken?</p>
-<h2>6. Rank every finding</h2>
-<p>Ten findings and one team: what first? The register gives each finding a CVSS vector and two facts that matter more than the score: is it reachable from the internet, and is it being exploited? The CVSS tool scores each vector and ranks the register.</p>
+<h2>6. Scan the staging network</h2>
+<p>The code scan read what's written in the repository. Now look at what is <strong>running</strong>: the staging network the pipeline deploys to, 10.40.2.0/24. The Vulnerability scanner reads the asset list (staging/hosts.txt) and, where the svc-scan account can sign in (staging/scan_creds.txt), the installed packages. The platform team agreed a window: tonight from 22:00.</p>
+<p><strong>Use the Vulnerability scanner.</strong></p>
+<ul>
+<li>&#9744; Set When to the agreed window before you scan. What does the scanner say if you scan the database at 14:00?</li>
+<li>&#9744; Run a <strong>credentialed</strong> scan, then open each finding: how was it found (banner or local check)?</li>
+<li>&#9744; The two OpenSSH findings: which one does the installed package prove, and which is simply old?</li>
+<li>&#9744; Tick every finding that has a CVSS score and press <strong>Send chosen to patch priority</strong>. Step 7 ranks them with the register.</li>
+</ul>
+<blockquote>
+<p>Hint: regreSSHion on Debian 12 was fixed in package <code>1:9.2p1-2+deb12u3</code>. Compare that with what scan_creds.txt says cart-api-stg has installed. And a finding that is known to be exploited goes first, even with a lower score.</p>
+</blockquote>
+<p><strong>Question:</strong> How many findings does the credentialed scan show?
+<strong>Question:</strong> Which finding is known to be exploited? (check ID)
+<strong>Question:</strong> Which staging host runs an OpenSSH that is really vulnerable to regreSSHion, not just a banner match? (short host name)</p>
+<details><summary>Model note</summary>
+
+**Staging scan, Thu 12 Nov 2026 22:00 (agreed window), credentialed, from the scan appliance.** 3 hosts, 5 findings: 4 high, 1 medium. A scan at 14:00 warns that orders-db-stg runs a database: slow it down and the testers lose their day.
+
+| Finding | Host | Verdict |
+|---|---|---|
+| AV-2003 sudo heap overflow, CVE-2021-3156 (High 7.8, known exploited) | worker-stg, local check | Confirmed: sudo 1.8.27-1+deb10u2 is before Debian's fixed 1.8.27-1+deb10u3. Any local user can become root. Rebuild the worker on a supported base image. |
+| AV-1110 Debug mode (High 8.2) | cart-api-stg:3000 | Confirmed. Debug settings must never reach a shared environment: a gate item for step 8. |
+| AV-1001 regreSSHion, CVE-2024-6387 (High 8.1) | cart-api-stg:22 | Confirmed: the installed package 1:9.2p1-2+deb12u2 is one before the fix (deb12u3). Not a false positive. |
+| AV-1301 Database port reachable (High 7.3) | orders-db-stg:5432 | Confirmed: only cart-api-stg should reach it. |
+| AV-1002 OpenSSH older than 8.0 (Medium 5.6) | worker-stg:22 | Confirmed: Debian 10 is past its long-term support. Same fix as AV-2003: a new base image. |
+
+All five sent to CVSS and patch priority, owner: platform.
+
+</details>
+<h2>7. Rank every finding</h2>
+<p>Ten findings in the register, five more from the staging scan, and one team: what first? The register gives each finding a CVSS vector and two facts that matter more than the score: is it reachable from the internet, and is it being exploited? The CVSS tool scores each vector and ranks the register.</p>
 <p><strong>Use the CVSS and patch priority.</strong></p>
 <ul>
-<li>&#9744; Score F-01's vector in the calculator, then rank the whole register</li>
+<li>&#9744; Score F-01's vector in the calculator, then rank the whole register (the five you sent from the scanner are ranked with it)</li>
 <li>&#9744; Which findings are "patch now"? Why those?</li>
 <li>&#9744; Is anything ranked high that you'd move down, or the other way? Say why</li>
 <li>&#9744; Add an owner and a date to every row</li>
@@ -124,8 +154,9 @@ grep -o &#x27;&quot;action&quot;: &quot;[A-Za-z]*&quot;&#x27; audit.json | sort 
 <blockquote>
 <p>Hint: The leaked key and the public invoices bucket are both internet-facing <strong>and</strong> already exploited. That beats a higher CVSS score on something nobody can reach.</p>
 </blockquote>
-<p><strong>Question:</strong> Which finding ID should be fixed first?</p>
-<h2>7. Write the pipeline gate</h2>
+<p><strong>Question:</strong> Which finding ID should be fixed first?
+<strong>Question:</strong> Which finding from the staging scan ranks highest? (check ID)</p>
+<h2>8. Write the pipeline gate</h2>
 <p>A gate is a policy the pipeline enforces. Decide what <strong>blocks a merge</strong>, what <strong>blocks a deploy</strong>, what only <strong>warns</strong>, and how exceptions work. Make it strict where a mistake is expensive and light where it isn't, or people will route around it.</p>
 <p><strong>Use the Report builder.</strong></p>
 <ul>
@@ -134,7 +165,7 @@ grep -o &#x27;&quot;action&quot;: &quot;[A-Za-z]*&quot;&#x27; audit.json | sort 
 <li>&#9744; Exceptions have an owner and an end date</li>
 <li>&#9744; A secret is never an exception</li>
 </ul>
-<h2>8. Automate the response</h2>
+<h2>9. Automate the response</h2>
 <p>Cloud alerts arrive at night. A SOAR playbook does the routine part automatically (look up indicators, open tickets, block known-bad addresses, disable a key that's being abused) and leaves judgement calls to a person. Run it on the cloud alert queue.</p>
 <p><strong>Use the SOAR playbook on cloud/alerts-cloud.json.</strong></p>
 <ul>
@@ -147,7 +178,7 @@ grep -o &#x27;&quot;action&quot;: &quot;[A-Za-z]*&quot;&#x27; audit.json | sort 
 <p>Hint: Disabling ci-deployer stops tonight's deploys too. That's the right trade at 21:40 with a miner running, but say so in the ticket.</p>
 </blockquote>
 <p><strong>Question:</strong> Which account does the playbook disable?</p>
-<h2>9. A tested Python check</h2>
+<h2>10. A tested Python check</h2>
 <p>Write the secret check yourself, in Python, and <strong>test it</strong> before you trust it. Tests prove two things: it catches what it should, and it stays quiet on what it shouldn't (a CI variable like <code>$CI_STRATUS_SECRET</code> isn't a secret). Then run it on the repository.</p>
 <ul>
 <li>&#9744; Every assert passes</li>
@@ -196,7 +227,7 @@ for p in sorted(Path(&quot;case/repo&quot;).rglob(&quot;*&quot;)):
             total += 1
             print(f&quot;{p.relative_to(&#x27;case&#x27;)}:{n}: {name}&quot;)
 print(total, &quot;secrets found&quot;)</code></pre>
-<h2>10. Hand in</h2>
+<h2>11. Hand in</h2>
 <p>Hand in this notebook. It carries every answer, tool result and report from the steps above.</p>
 <p><strong>Rubric</strong></p>
 <table>
@@ -244,6 +275,7 @@ print(total, &quot;secrets found&quot;)</code></pre>
 <ul>
 <li>&#9744; Scan results recorded</li>
 <li>&#9744; Policy replay at 0 and 0</li>
+<li>&#9744; Staging scan run in the window and sent to patch priority</li>
 <li>&#9744; Register ranked with owners and dates</li>
 <li>&#9744; Gate policy written</li>
 <li>&#9744; Playbook run</li>

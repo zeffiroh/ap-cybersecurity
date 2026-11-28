@@ -88,6 +88,15 @@
     return [a0, b0, c0, d0].map(function (v) { var s = ""; for (var j = 0; j < 4; j++) s += ("0" + ((v >>> (j * 8)) & 255).toString(16)).slice(-2); return s; }).join("");
   }
   function bytesOf(v) { return typeof v === "string" ? new TextEncoder().encode(v) : v; }
+  function caseKey(files) { return md5(bytesOf(Object.keys(files || {}).sort().map(function (n) { return n + ":" + String(files[n]).length; }).join("\n"))); }
+  function shared(kind, text, value) {
+    var k = "aayat-share-" + kind + "-" + md5(bytesOf(String(text == null ? "" : text)));
+    try {
+      if (value === undefined) return JSON.parse(localStorage.getItem(k) || "null");
+      if (value === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(value));
+    } catch (e) { return null; }
+    return value;
+  }
   function digest(algo, v) {
     var b = bytesOf(v);
     if (algo === "md5") return Promise.resolve(md5(b));
@@ -123,7 +132,8 @@
       },
       remember: function (v) { if (ctx.remember) ctx.remember(v); },
       saved: ctx.saved || null,
-      files: function () { return Promise.resolve(ctx.files ? ctx.files() : {}).then(function (f) { return f || {}; }); }
+      files: function () { return Promise.resolve(ctx.files ? ctx.files() : {}).then(function (f) { return f || {}; }); },
+      net: function (name) { return Promise.resolve(ctx.net ? ctx.net(name) : null).then(function (t) { return typeof t === "string" ? t : null; }, function () { return null; }); }
     };
     if (r("save")) r("save").addEventListener("click", function () {
       if (!last) return;
@@ -161,6 +171,6 @@
 
   global.AayatTools = {
     register: register, get: get, list: list, fence: fence, parse: parse, groups: GROUPS, access: access, lockHtml: lockHtml,
-    kit: { esc: esc, css: css, base: base, textFiles: textFiles, json: jsonOf, csv: csv, download: download, frame: frame, md5: md5, digest: digest, bytes: bytesOf }
+    kit: { esc: esc, css: css, base: base, textFiles: textFiles, json: jsonOf, csv: csv, download: download, frame: frame, md5: md5, digest: digest, bytes: bytesOf, shared: shared, caseKey: caseKey }
   };
 })(window);

@@ -15,7 +15,7 @@
 <p class="meta">Practitioner &middot; about 360 min</p>
 <p>Run a small, authorised penetration test of the NimbuMart shop the way professionals do: rules of engagement first, recon inside scope, then three findings proved with the intercept proxy and the JWT inspector, scored with CVSS, written up so a developer can fix them, retested, and explained to the board.</p>
 <div class="go"><a class="main" href="../../../notebook.html?ref=rb-sem-s09-authorised-testing&amp;runbook=sem-s09-authorised-testing">Walkthrough</a><a href="../../../notebook.html?ref=rb-sem-s09-authorised-testing--guided&amp;runbook=sem-s09-authorised-testing--guided">Practice</a><a href="../../../notebook.html?ref=rb-sem-s09-authorised-testing--solo&amp;runbook=sem-s09-authorised-testing--solo">Solo</a></div>
-<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>engagement.txt</code>, <code>findings.csv</code>, <code>net/dns.txt</code>, <code>net/hosts.txt</code>, <code>README.txt</code>, <code>staging-bundle.js.txt</code>, <code>wordlist.txt</code>.</p>
+<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>engagement.txt</code>, <code>findings.csv</code>, <code>net/dns.txt</code>, <code>net/hosts.txt</code>, <code>net/scope.txt</code>, <code>README.txt</code>, <code>scan-approval.txt</code>, <code>staging-bundle.js.txt</code>, <code>wordlist.txt</code>.</p>
 <h2>1. Authorisation and scope, before anything else</h2>
 <p>A test without written permission is an attack. Read the letter of authorisation all the way through, then turn it into <strong>rules of engagement</strong>: who authorised it, exactly what is in and out of scope, the window, what you may and may not do, when you stop and who you call, and how you treat data.</p>
 <p><strong>Use the Report builder.</strong></p>
@@ -41,7 +41,31 @@ cat engagement.txt</code></pre>
 <blockquote>
 <p>Hint: A "debug" API on port 8080 is a classic staging leftover. Read the saved app.bundle.js: developers leave things in bundles that everyone can download.</p>
 </blockquote>
-<p><strong>Question:</strong> Which port does the staging debug API listen on?</p>
+<p><strong>Question:</strong> Which port does the staging debug API listen on?
+Now the <strong>Vulnerability scanner</strong>. The letter says automated scanners need asking first, so read <strong>scan-approval.txt</strong>: Ritu's written yes, with conditions. The scanner fills Targets from the asset list with <code>192.0.2.0/24</code>. Press <strong>Scan</strong> as it is, and read why it refuses. Then write the two addresses the email names, keep <strong>Safe scan, no sign-in</strong>, scan from <strong>the internet</strong>, at the time the email allows, and scan again.</p>
+<p><strong>Use the Vulnerability scanner.</strong></p>
+<ul>
+<li>&#9744; The scan ran on 192.0.2.10 and 192.0.2.11 only, from the internet, in the time Ritu agreed</li>
+<li>&#9744; Open each finding and read its plugin output and "How it was found"</li>
+<li>&#9744; The OpenSSH finding: what does the package suffix in the banner say? Mark it with a reason that someone else can check</li>
+<li>&#9744; Record the scan settings and the time in your notes, next to the nmap command</li>
+</ul>
+<blockquote>
+<p>Hint: The banner <code>OpenSSH 9.2p1 Debian 2+deb12u3</code> ends in Debian's package number. Debian fixed regreSSHion in <code>1:9.2p1-2+deb12u3</code> without changing 9.2p1. You have no scan account here, so the banner is the best proof you have: say so, and ask NimbuMart to confirm the installed package.</p>
+</blockquote>
+<p><strong>Question:</strong> Which address does the scanner refuse when Targets is left as 192.0.2.0/24?
+<strong>Question:</strong> How many findings does the safe scan of the two staging hosts show?
+<strong>Question:</strong> Which finding is very likely a false positive? (check ID)</p>
+<details><summary>Model note</summary>
+
+**Scan, Wed 18 Nov 2026 14:00 IST** (in office hours, as scan-approval.txt asks). Safe checks, no sign-in, from the internet. Targets `192.0.2.10 192.0.2.11`. The first try with `192.0.2.0/24` was refused by the scanner: 192.0.2.12 (pay.nimbu.shop) isn't authorised. Nothing was sent to it.
+
+| Finding | Host | Verdict |
+|---|---|---|
+| AV-1110 Debug mode on a web application (High 8.2) | api-staging:8080, internet | Confirmed. The same debug port nmap found. Goes into NM-03. |
+| AV-1001 OpenSSH regreSSHion, CVE-2024-6387 (High 8.1) | shop-staging:22, internet | Very likely a false positive: banner suffix `2+deb12u3` is Debian's fixed package. Banner-only, so NimbuMart should confirm with `dpkg -l openssh-server`. Not raised as a finding. |
+
+</details>
 <pre><code>nmap -sV 192.0.2.10 192.0.2.11
 echo ---
 cd ~/case

@@ -1,0 +1,88 @@
+{
+ "program": "events",
+ "title": "Godavari Freight: a password guesser, a new admin and two decoys",
+ "level": "Beginner",
+ "org": "Godavari Freight Carriers, a trucking company in Nagpur with 41 lorries and one Windows dispatch server",
+ "intro": "Tuesday 24 November, 10:05. The route board on DISPATCH-SRV01 is slow, and dispatch has seen a user called support_tmp that nobody made. Prakash in IT exported the server's three event logs. Read them the way an analyst does, by event ID and text, tell the outsider's events from the company's own, and give Prakash one filter that shows everything the outsider did.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to type and where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how to filter. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the filter check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Event viewer on the bench",
+   "walk": "Press Open the Event viewer at the top of this window. It opens on Godavari's three logs, not on a case, with the Security log picked. Read README.txt in the Evidence list below first: it is Prakash's ticket and says what is normal on this server.",
+   "task": "Open the Event viewer on Godavari's logs and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "fails",
+   "title": "Count the failed sign-ins",
+   "walk": "In the Event viewer, Security is picked on the left. Type 4625 in Event IDs and press Filter: the line under the boxes says how many events match. Click any row, then the Details tab: IpAddress is where the attempt came from. Now type 203.0.113.77 in Text contains as well and press Filter again.",
+   "task": "Count the failed sign-ins in the Security log, and how many of them came from the address outside the office.",
+   "hint": "Event 4625 means 'An account failed to log on'. Text contains searches the message and every field in Details, so an IP address works there.",
+   "ask": [
+    ["How many failed sign-ins (event 4625) are in the Security log?", ["40", "forty"]],
+    ["How many of them came from 203.0.113.77?", ["37", "thirty-seven", "thirty seven"]]
+   ]
+  },
+  {
+   "id": "inside",
+   "title": "Find the sign-in that worked",
+   "walk": "Change Event IDs to 4624, keep 203.0.113.77 in Text contains, and press Filter. Two rows are left. The list is newest first, so the lower row is the earlier one. Click it and read Account Name and Logon Type in the General tab's message.",
+   "task": "Find the first account the outsider signed in to successfully, and the kind of sign-in it was.",
+   "hint": "Event 4624 means 'An account was successfully logged on'. Logon type 10 is Remote Desktop; type 3 is a network share; type 5 is a service starting.",
+   "ask": [
+    ["Which account did 203.0.113.77 sign in to first?", ["dispatch.admin", "dispatch-srv01\\dispatch.admin"]],
+    ["What logon type was it? Give the number.", ["10", "ten"]]
+   ]
+  },
+  {
+   "id": "account",
+   "title": "See what the outsider changed",
+   "walk": "Clear Text contains. Type 4720 in Event IDs and press Filter, click the row and read New Account in the message. Then type 4732 and press Filter: the message names the member added and the group.",
+   "task": "Find the account the outsider created and the group it was put in.",
+   "hint": "4720 is 'A user account was created'. 4732 is 'A member was added to a security-enabled local group'. The Subject in each is who did it.",
+   "ask": [
+    ["What is the name of the new account?", ["support_tmp", "dispatch-srv01\\support_tmp"]],
+    ["Which group was it added to?", ["Administrators", "builtin\\administrators", "local administrators", "the administrators group"]]
+   ]
+  },
+  {
+   "id": "service",
+   "title": "Find what keeps it coming back",
+   "walk": "Click System in the list of logs on the left. Type 7045 in Event IDs and press Filter. Two services were installed. Click the one installed at 02:12 on 24 November and read Service Name and Service File Name.",
+   "task": "In the System log, find the service the outsider installed during the night and the program it runs.",
+   "hint": "7045 is 'A service was installed in the system'. Real programs live under C:\\Program Files or C:\\Windows. C:\\Users\\Public is a folder every user can write to.",
+   "ask": [
+    ["What is the name of the service installed at 02:12?", ["FleetSync Helper", "fleetsynchelper"]],
+    ["Which program does it run? Give the full path.", ["C:\\Users\\Public\\fsh.exe"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the decoys are the company's own",
+   "walk": "Click Security again. Type 4625 in Event IDs and ramesh.k in Text contains, then press Filter. Click a row and read IpAddress and the time, then compare with README.txt. Then go back to System, filter 7045, and click the GPS Tracker Agent row: read the folder in Service File Name and the time, and compare with change CHG-118 in README.txt.",
+   "task": "Show that ramesh.k's failed sign-ins and the GPS Tracker Agent service are the company's own, not the attack.",
+   "hint": "A few failures from an office PC right after a password reset is a person mistyping. A service installed from Program Files at the time a change ticket says is the change. Check both against the ticket anyway.",
+   "ask": [
+    ["From which address did ramesh.k's failed sign-ins come?", ["192.168.10.23"]],
+    ["Which folder does the GPS Tracker Agent run from?", ["C:\\Program Files\\FleetTrack", "C:\\Program Files\\FleetTrack\\", "Program Files\\FleetTrack"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Prove it: the outsider's footprint in one filter",
+  "walk": "Click Security on the left. Clear Event IDs, leave every level box unticked, type 203.0.113.77 in Text contains and press Filter. The line under the boxes should say Filtered: showing 39 of 53 events: 37 failed guesses and 2 sign-ins, the second one as support_tmp. That last Filter is what the bench checks.",
+  "task": "In the Security log, filter to every event that names the outsider's address and nothing else, so Prakash can send the list to the police and CERT-In. Press Filter last on that filter.",
+  "hint": "An IP address is in the message and in the IpAddress field of each sign-in event, so Text contains finds them all. Adding an event ID would hide some of them.",
+  "done": "That is the footprint: 37 guesses, then sign-ins as dispatch.admin and as the new support_tmp. Next a real team: disables support_tmp, resets dispatch.admin's password and turns on MFA, stops and deletes the FleetSync Helper service and keeps C:\\Users\\Public\\fsh.exe as evidence, takes Remote Desktop off the internet (VPN only), blocks 203.0.113.77, and reports to CERT-In within 6 hours of noticing, because unauthorised access to a computer system is on CERT-In's list.",
+  "checks": [
+   {"at": "file", "eq": "eventlogs/Security.jsonl", "why": "The last filter wasn't on the Security log. Click Security on the left and filter again."},
+   {"at": "n", "eq": 39, "why": "The last filter doesn't show exactly the outsider's events. Clear Event IDs and the level boxes, search the text for the outsider's address only, and press Filter."}
+  ]
+ }
+}

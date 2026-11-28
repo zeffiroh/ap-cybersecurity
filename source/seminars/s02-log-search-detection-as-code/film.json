@@ -173,7 +173,7 @@
   {
    "type": ";SELECT log_procname, count(*) AS events FROM syslog_log GROUP BY log_procname",
    "wait": 4,
-   "cps": 18
+   "cps": 36
   },
   {
    "after": "Three programs wrote to the login log: sshd, the remote login service, with seventeen events, sudo, which runs commands as the administrator, with three, and CRON, which runs scheduled jobs, with six. We never told lnav what a process name is. It read the format and made the field for us, exactly as a SIEM does. Press q to leave the results, and q again to close lnav."
@@ -244,7 +244,7 @@
    ],
    "type": "grep 'Failed password' auth.log | awk '{print $(NF-3)}' | sort | uniq -c | sort -rn",
    "wait": 2.5,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Two failures came from 192.0.2.81 in the afternoon: background noise, a scanner trying the same thing on every server on the internet. Eleven came from one address, 203.0.113.45. Which accounts did it try? The account name is the sixth word from the end."
@@ -260,7 +260,7 @@
    ],
    "type": "grep 'Failed password' auth.log | grep 203.0.113.45 | awk '{print $(NF-5)}' | sort | uniq -c",
    "wait": 2.5,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "root, admin, ubuntu, oracle, deploy: guesses that work on lots of servers. And catalog, three times. catalog isn't a common name. It's the account the photo studio uses to upload product pictures. Whoever this is knew something about Chandni Textiles."
@@ -351,7 +351,7 @@
   {
    "type": ";SELECT regexp_match('from (\\S+) port', log_body) AS src_ip, count(*) AS failures FROM syslog_log WHERE log_body LIKE 'Failed password%' GROUP BY src_ip ORDER BY failures DESC",
    "wait": 4,
-   "cps": 20
+   "cps": 40
   },
   {
    "after": "Eleven from 203.0.113.45 and two from 192.0.2.81: the same answer grep gave us. And the success from that address:"
@@ -365,7 +365,7 @@
   {
    "type": ";SELECT log_time, regexp_match('for (\\S+) from', log_body) AS account FROM syslog_log WHERE log_body LIKE 'Accepted%' AND log_body LIKE '%203.0.113.45%'",
    "wait": 4,
-   "cps": 20
+   "cps": 40
   },
   {
    "after": "One row, so lnav shows it on the bottom line: catalog, at 19:20. Two tools, one answer. Now we know who and when. Next: how did they get the password?"
@@ -404,7 +404,7 @@
    "use": "term",
    "type": "CREATE VIEW access AS SELECT unnest(regexp_extract(line, '^(\\S+) \\S+ \\S+ \\[([^\\]]+)\\] \"(\\S+) ([^ ?\"]+)\\??(\\S*) [^\"]*\" (\\d{3}) (\\d+) \"[^\"]*\" \"([^\"]*)\"', ['ClientIP','Time','Method','UriStem','UriQuery','Status','Bytes','UserAgent'])) FROM read_csv('access.log', columns={'line': 'VARCHAR'}, delim='\\t', header=false, quote='', escape='');",
    "wait": 1.5,
-   "cps": 26
+   "cps": 60
   },
   {
    "say": "Now count the requests per client address, biggest first."
@@ -413,7 +413,7 @@
    "use": "term",
    "type": "SELECT ClientIP, count(*) AS hits FROM access GROUP BY ClientIP ORDER BY hits DESC;",
    "wait": 3,
-   "cps": 18
+   "cps": 36
   },
   {
    "after": "Ten addresses visited the shop on Monday. At the top, with twelve requests, is 203.0.113.45 again. The shoppers made four or five each. Now look for the word UNION in the queries."
@@ -422,7 +422,7 @@
    "use": "term",
    "type": "SELECT ClientIP, Status, UriQuery FROM access WHERE UriQuery LIKE '%UNION%';",
    "wait": 3,
-   "cps": 18
+   "cps": 36
   },
   {
    "after": "Three requests, all from the same address. UNION is a word from SQL itself, and when it appears inside a web address, someone is trying to make the website's own database answer questions it was never meant to answer. Look at the second one: it selects username and password from a table called staff_users. That's the bridge between the two logs."
@@ -437,13 +437,13 @@
    "use": "term",
    "type": "CREATE VIEW auth AS SELECT line, regexp_extract(line, 'sshd\\[\\d+\\]: (\\w+) (\\w+) for (?:invalid user )?(\\S+) from (\\S+) port (\\d+)', ['result','method','account','src_ip','src_port']) AS f FROM read_csv('auth.log', columns={'line': 'VARCHAR'}, delim='\\t', header=false, quote='', escape='');",
    "wait": 1.5,
-   "cps": 26
+   "cps": 60
   },
   {
    "use": "term",
    "type": "SELECT count(*) FILTER (WHERE f.result <> '') AS parsed, count(*) AS lines FROM auth;",
    "wait": 3,
-   "cps": 18
+   "cps": 36
   },
   {
    "after": "Sixteen of twenty-six. Every Failed and Accepted line parses. The ten that don't are the three sudo lines, the six CRON lines and the disconnect line, which have different shapes. That's correct: a parser should only claim the lines it understands. Now we parse both web logs and save the result as JSON lines, one record per request, so the Sigma tools can read them in a moment."
@@ -452,7 +452,7 @@
    "use": "term",
    "type": "COPY (SELECT * FROM access UNION ALL SELECT unnest(regexp_extract(line, '^(\\S+) \\S+ \\S+ \\[([^\\]]+)\\] \"(\\S+) ([^ ?\"]+)\\??(\\S*) [^\"]*\" (\\d{3}) (\\d+) \"[^\"]*\" \"([^\"]*)\"', ['ClientIP','Time','Method','UriStem','UriQuery','Status','Bytes','UserAgent'])) FROM read_csv('lookbook_access.log', columns={'line': 'VARCHAR'}, delim='\\t', header=false, quote='', escape='')) TO 'web.jsonl' (FORMAT JSON);",
    "wait": 2,
-   "cps": 28
+   "cps": 60
   },
   {
    "use": "term",
@@ -497,7 +497,7 @@
    ],
    "type": "grep sqlmap access.log | awk '{print $4, $7, $9}'",
    "wait": 3,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Seven requests from sqlmap, a free tool that automates SQL injection. Read them in order. robots.txt. Product 41. Product 41 with a single quote on the end, and the page crashed with a 500 error: the quote broke the database query, so the input goes straight into it. Then AND one equals one, and AND one equals two: the attacker is testing whether the database obeys their logic. Then two UNION SELECTs. These addresses are URL-encoded, so let's make one readable in CyberChef."
@@ -551,7 +551,7 @@
    ],
    "type": "grep 203.0.113.45 access.log | grep -v sqlmap | awk '{print $4, $6, $7, $9, $10}'",
    "wait": 3,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "After the injection, the attacker switched to a normal browser. At 19:11 they opened the admin login and logged in: a 302 redirect means it worked. At 19:12 they downloaded orders export from the first of January: four point four megabytes, every order this year, with customers' names and addresses. At 19:14 they pasted one more UNION query by hand to pull customer email addresses. And at 19:20, SSH. The whole story fits in one evening."
@@ -578,7 +578,7 @@
    ],
    "type": "jq -r 'select(.EventID==4688) | .Computer' eventlogs/Security.jsonl | sort | uniq -c",
    "wait": 2.5,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Seventeen, all from accts-pc02. Here's the rule, in a text editor."
@@ -621,7 +621,7 @@
    "cps": 16
   },
   {
-   "after": "No errors. The warning is about style: it suggests the more general process-creation log source. Now sigma convert turns the rule into a real query. We ask for SQLite."
+   "after": "No errors, and one issue, marked high. It's advice, not a mistake: it suggests the more general process-creation log source. Now sigma convert turns the rule into a real query. We ask for SQLite."
   },
   {
    "use": "term",
@@ -649,8 +649,8 @@
     "ctrl+u"
    ],
    "type": "zircolite -e eventlogs/Security.jsonl -r rules/office-shell.yml",
-   "wait": 8,
-   "cps": 16
+   "wait": 4,
+   "cps": 28
   },
   {
    "after": "All sixty-one events in the log checked, one detection: Office program starts a command shell, and the matched event is saved to a file. Let's see which event it was."
@@ -666,7 +666,7 @@
    ],
    "type": "jq -r '.[].matches[] | [.TimeCreated, .ParentProcessName, .CommandLine] | @tsv' /tmp/detected.json | cut -c1-220",
    "wait": 3,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Excel starting cmd at 05:12:58, with a hidden PowerShell download inside. Two events didn't match, and both are right. Excel also started splwow64, the printing helper, which isn't a shell. And PowerShell's parent was cmd, not Excel: that's the next link in the chain, and it needs its own rule."
@@ -692,8 +692,8 @@
     "ctrl+u"
    ],
    "type": "zircolite -e eventlogs/Security.jsonl -r rules/noisy/",
-   "wait": 8,
-   "cps": 16
+   "wait": 4,
+   "cps": 28
   },
   {
    "after": "Seventeen detections, and only about half of them are the attack. Nobody can work with that. The tuned folder holds three rules, each describing one thing an attacker did that normal users don't do."
@@ -708,8 +708,8 @@
     "ctrl+u"
    ],
    "type": "zircolite -e eventlogs/Security.jsonl -r rules/tuned/",
-   "wait": 8,
-   "cps": 16
+   "wait": 4,
+   "cps": 28
   },
   {
    "after": "Programs started from the Public folder: two, WinSvcHost.exe, the program PowerShell downloaded, and rdpw.exe, which it started to open a connection out. Shadow copies deleted: one, vssadmin at 05:21, which is ransomware removing the copies Windows keeps for restoring files. A new member of Administrators: one, helpdesk_tmp. Each rule fires only on the attack. Under each one, the hand-in asks for a tuning note: what it would miss, and what would make it noisy."
@@ -748,8 +748,8 @@
     "ctrl+u"
    ],
    "type": "zircolite -e web.jsonl -r rules/web/noisy.yml",
-   "wait": 8,
-   "cps": 16
+   "wait": 4,
+   "cps": 28
   },
   {
    "after": "Ten matches. Let's see who it accused."
@@ -765,7 +765,7 @@
    ],
    "type": "jq -r '.[].matches[] | [.ClientIP, .UriStem, .UriQuery] | @tsv' /tmp/detected.json | cut -c1-160",
    "wait": 3,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Eight are the attack. The other two are a visitor searching for union territory delivery charges, and a blog post called a weaver's diary, with an apostrophe in its address. Both innocent. Now the tuned rule: the tool's name, or UNION SELECT together."
@@ -780,8 +780,8 @@
     "ctrl+u"
    ],
    "type": "zircolite -e web.jsonl -r rules/web/tuned.yml",
-   "wait": 8,
-   "cps": 16
+   "wait": 4,
+   "cps": 28
   },
   {
    "after": "Eight, all attack, including the request the attacker pasted into an ordinary browser: the user agent said Chrome, but the query still said UNION SELECT. That's why the rule keeps two selections. An attacker can change their user agent with one flag. The injection still has to say what it wants from the database."
@@ -817,7 +817,7 @@
    ],
    "type": "How they got in: SQL injection on the shop's product page gave them the staff passwords, and the catalog password also worked on SSH.",
    "enter": true,
-   "cps": 22
+   "cps": 40
   },
   {
    "after": "How the attacker got in: SQL injection on the product page gave them the staff passwords, and the catalog password worked on SSH too."
@@ -830,7 +830,7 @@
    ],
    "type": "What they took: every order since 1 January, customer email addresses, and a copy of every database on shop01.",
    "enter": true,
-   "cps": 22
+   "cps": 40
   },
   {
    "after": "What they took: every order this year, customer email addresses, and a copy of every database."
@@ -843,7 +843,7 @@
    ],
    "type": "Fix first: the injection bug, then new passwords for every staff account, and a sudo rule that lets catalog run only resize-photos.",
    "enter": false,
-   "cps": 22
+   "cps": 40
   },
   {
    "keys": [

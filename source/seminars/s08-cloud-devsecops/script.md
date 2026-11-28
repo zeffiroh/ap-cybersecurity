@@ -1,6 +1,6 @@
 # Lecture script: Cloud and DevSecOps: posture, pipelines, secrets and automation
 
-Seminar 8 · about 360 minutes of lab work · about 19 minutes of narration
+Seminar 8 · about 360 minutes of lab work · about 21 minutes of narration
 
 This is what `python tools/teach.py demo s08-cloud-devsecops` plays and captions, word for word, and what the voice studio
 (`python tools/teach.py voice s08-cloud-devsecops`) shows you to read. Edit the words in seminar.json, then run
@@ -60,17 +60,27 @@ Replay the policies as they are first. Twelve of twelve attacker actions allowed
 
 On screen: the step text, the cloudiam tool with the model answer.
 
-## 6. Rank every finding
+## 6. Scan the staging network
 
-Step six: rank every finding. You now have dozens of findings across four tools, and one small team. What goes first? The register boils them down to ten rows. Each has a CVSS vector, and two facts that matter more than the score: is it reachable from the internet, and is it already being exploited? Score F-01's vector in the calculator, then rank the whole register.
+Step six: scan the staging network. The code scan read what is written down. The Vulnerability scanner looks at what is running: the three staging hosts the pipeline deploys to, from the asset list in the staging folder. The platform team gave the scan account a key, so we can run a credentialed scan, which signs in and reads the installed packages. And they agreed a window: tonight from 22:00. Set When before you press Scan, and choose the credentialed scan.
 
 *After it runs:*
 
-F-01, the cloud secret in Git history, scores 10.0, critical. Scope changed: a pipeline key reaches the whole account. Now rank. Two rows are patch now: F-01, and F-04, the public invoices bucket. Look at F-04's score: only 7.5. It's ranked above things scoring 9.8, because it's on the internet and it's already being used. F-02, the payment key in the Dockerfile, is 9.6 and internet-facing, so it's this week. Then this month: PyYAML at 9.8, the orders database at 8.8, the Git token and the open SSH at 8.1, and the two libraries. Last, the root container at 5.3, for the next routine cycle. Why is PyYAML, the highest score after F-01, only this month? It's in an internal worker that nobody on the internet can reach, and nobody is exploiting it. That's the lesson: the score measures how bad a flaw could be, not how likely it is to hurt you this week. Now use your judgement. I'd move F-03, the Git token, up. It's in the current pipeline file, and the attacker clearly read this repository's history. Anyone who saw the cloud key could see that token too. Every row then gets a named owner and a date. A finding with no owner is a finding nobody fixes. Answer the question: F-01.
+Try 14:00 first, and the scanner warns you: orders-db-stg runs a database, and a full scan in working hours slows it down for everyone testing on it. In the window: three hosts, five findings, four high and one medium. The top row is known to be exploited, so it sorts first even though its score is only 7.8. AV-2003, the sudo heap overflow called Baron Samedit, on worker-stg. It was found by a local check: the scan account read sudo 1.8.27-1+deb10u2, and Debian's fix is deb10u3, one step later. Any user on that box can become root. Next, AV-1110: debug mode on cart-api-stg, port 3000. Then two OpenSSH findings, and this is where the credentialed scan earns its keep. On cart-api-stg, regreSSHion: the installed package is 1:9.2p1-2+deb12u2, and Debian fixed it in deb12u3. So it's real, not a banner false alarm. On worker-stg, OpenSSH 7.9: simply too old, because Debian 10 is past its support. The database port is reachable from the scan network too. Tick all five and press Send chosen to patch priority. They'll be waiting in the next step. Answer the questions: five, AV-2003, and cart-api-stg.
+
+On screen: the step text, the vulnscan tool with the model answer.
+
+## 7. Rank every finding
+
+Step six: rank every finding. You now have dozens of findings across four tools, and one small team. What goes first? The register boils them down to ten rows, and the staging scan just sent five more. Each has a CVSS vector, and two facts that matter more than the score: is it reachable from the internet, and is it already being exploited? Score F-01's vector in the calculator, then rank the whole register.
+
+*After it runs:*
+
+F-01, the cloud secret in Git history, scores 10.0, critical. Scope changed: a pipeline key reaches the whole account. Now rank. Two rows are patch now: F-01, and F-04, the public invoices bucket. Look at F-04's score: only 7.5. It's ranked above things scoring 9.8, because it's on the internet and it's already being used. F-02, the payment key in the Dockerfile, is 9.6 and internet-facing, so it's this week. Then this month: PyYAML at 9.8, the orders database at 8.8, the Git token and the open SSH at 8.1, and the two libraries. Last, the root container at 5.3, for the next routine cycle. Why is PyYAML, the highest score after F-01, only this month? It's in an internal worker that nobody on the internet can reach, and nobody is exploiting it. That's the lesson: the score measures how bad a flaw could be, not how likely it is to hurt you this week. Now use your judgement. I'd move F-03, the Git token, up. It's in the current pipeline file, and the attacker clearly read this repository's history. Anyone who saw the cloud key could see that token too. Every row then gets a named owner and a date. A finding with no owner is a finding nobody fixes. The five staging findings rank in with the rest. AV-2003, the sudo flaw, is the highest of them: priority two, patch this week, because it's known to be exploited, even though staging isn't on the internet. The debug port and the two OpenSSH findings are this month. Answer the questions: F-01, and AV-2003.
 
 On screen: the step text, the patch tool with the model answer.
 
-## 7. Write the pipeline gate
+## 8. Write the pipeline gate
 
 Step seven: write the pipeline gate. Everything so far fixes today. The gate stops tomorrow. A gate is a policy the pipeline enforces on every change: some findings block a merge, some block a deploy, some only warn. The report builder has a policy template. The art is to be strict where a mistake is expensive and light where it isn't. A gate that blocks everything teaches people to go around it.
 
@@ -80,7 +90,7 @@ Read it section by section. The scope includes emergency fixes, because that's w
 
 On screen: the step text, the report tool with the model answer.
 
-## 8. Automate the response
+## 9. Automate the response
 
 Step eight: automate the response. The miner started at 21:40, which is three in the morning in Bengaluru. Nobody was watching. A SOAR playbook does the routine part automatically: look up indicators, open tickets, block known-bad addresses, disable an account that's being abused, and page someone. It leaves the judgement calls to a person. Run it on the cloud alert queue.
 
@@ -90,7 +100,7 @@ Twelve automatic actions on six alerts. CL-501, high, at 21:40:12: ci-deployer's
 
 On screen: the step text, the soar tool with the model answer.
 
-## 9. A tested Python check
+## 10. A tested Python check
 
 Step nine: a tested Python check. Now write the secret check ourselves, and test it before we trust it. The script has six rules, one per kind of secret. The password rule has a guard: it skips anything that starts with a dollar sign or var dot, because those are pointers, not secrets. Then five asserts, and only then a run over the whole repository.
 
@@ -100,7 +110,7 @@ All tests pass. Two asserts catch real secrets: a cloud key ID and a Git token. 
 
 On screen: the step text, the Python cell.
 
-## 10. Hand in
+## 11. Hand in
 
 Step ten: hand in. The notebook carries everything you've done: the scan results, the policy replay at zero and zero, the ranked register, the gate policy, the playbook run and the Python tests. Check the list, then press Hand in.
 
@@ -123,10 +133,11 @@ That's Monsoon Mart's review. One commit tried to do the right thing and removed
 5:09 3. Compare with the real scanners
 7:10 4. What the leaked key did
 9:00 5. Least privilege for the pipeline
-10:37 6. Rank every finding
-12:37 7. Write the pipeline gate
-14:47 8. Automate the response
-16:38 9. A tested Python check
-18:16 10. Hand in
-18:55 Wrap-up
+10:37 6. Scan the staging network
+12:32 7. Rank every finding
+14:55 8. Write the pipeline gate
+17:05 9. Automate the response
+18:56 10. A tested Python check
+20:34 11. Hand in
+21:14 Wrap-up
 ```

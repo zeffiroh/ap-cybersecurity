@@ -22,7 +22,7 @@ A YARA rule has three parts. meta, which describes the rule. strings, the text o
 
 *After it runs:*
 
-Five files match. Only one of them is an email. The others are the alert queue, the threat-intel feed, the hotel association's block list and the proxy log. They all mention the domain because they're about the attack. On a mail gateway, this rule would be fine, but in a file scanner or across an analyst's notes it would fire all day, and analysts stop trusting rules that cry wolf. Now the tuned rule. It needs three things together that only the lure email has: a subject starting Guest complaint BKG, a link to login-verify.example slash complaints, and the threat in the body, hidden from search results. The condition says all of them. Press Test. It matches one file: guest-complaint.eml. That's the rule you'd ship. The third rule shows how YARA is usually used: on malware. The antivirus quarantined a file at the front desk, Boarding_Pass.pdf.exe, a password stealer left on a guest's USB stick. The rule describes it by four strings from inside the program: its mutex name, the path to Chrome's saved passwords, its grab-all switch, and the address it sends stolen files to. The condition says three of them, so one changed string doesn't let a new version slip past. One match. Finally, write one line for each rule on what it would miss. For the tuned rule: a new email with a different subject or domain. That's the trade-off: tighter rules make fewer false alarms but miss more variations. Answer the questions: five files for the domain rule, one for the tuned rule.
+Five files match. Only one of them is an email. The others are the alert queue, the threat-intel feed, the hotel association's block list and the proxy log. They all mention the domain because they're about the attack. On a mail gateway, this rule would be fine, but in a file scanner or across an analyst's notes it would fire all day, and analysts stop trusting rules that cry wolf. Now the tuned rule. It needs three things together that only the lure email has: a subject starting Guest complaint BKG, a link to login-verify.example slash complaints, and the threat in the body, hidden from search results. The condition says all of them. Press Test. It matches one file: guest-complaint.eml. That's the rule you'd ship. The third rule shows how YARA is usually used: on malware. The antivirus quarantined a file at the front desk, Boarding_Pass.pdf.exe, a password stealer left on a guest's USB stick. The rule describes it by four strings from inside the program: its mutex name, the path to Chrome's saved passwords, its grab-all switch, and the address it sends stolen files to. The condition says three of them, so one changed string doesn't let a new version slip past. Test it, and there's one match, with all four strings found. Finally, write one line for each rule on what it would miss. For the tuned rule: a new email with a different subject or domain. That's the trade-off: tighter rules make fewer false alarms but miss more variations. So the answers are five files for the domain rule, and one for the tuned rule.
 
 On screen: the step text, the yara tool with the model answer.
 
@@ -42,6 +42,6 @@ To recap. A YARA rule is meta, strings and a condition. Always test on every fil
 0:00 Opening
 0:31 1. The setting
 1:07 2. A YARA rule for the lure
-3:32 3. Where next
-4:02 Wrap-up
+3:36 3. Where next
+4:06 Wrap-up
 ```

@@ -22,7 +22,7 @@ Every breach clock starts at the moment you noticed. Not when the attack began, 
 
 *After it runs:*
 
-The analyst's note says rule 9021, one client reading many different customers' records, fired two thousand and sixty times for one address, between 08:40 and 09:48 IST. The requests used one customer's valid login but asked for other customers' records, in order, and the API returned the full KYC record each time. The rule was in log-only mode, so nothing was blocked. So the attack started at 08:40 IST, which is 03:10 UTC. But Kaveri noticed when the analyst reviewed the digest, at 10:20 IST, which is 04:50 UTC. That's the time that starts the clock. Six hours later is 10:50 UTC, or 16:20 IST. Answer the questions: noticed at 04:50 UTC, and CERT-In must be told by 10:50 UTC.
+The analyst's note says rule 9021, one client reading many different customers' records, fired two thousand and sixty times for one address, between 08:40 and 09:48 IST. The requests used one customer's valid login but asked for other customers' records, in order, and the API returned the full KYC record each time. The rule was in log-only mode, so nothing was blocked. So the attack started at 08:40 IST, which is 03:10 UTC. But Kaveri noticed when the analyst reviewed the digest, at 10:20 IST, which is 04:50 UTC. That's the time that starts the clock. Six hours later is 10:50 UTC, or 16:20 IST. So the answers are: noticed at 04:50 UTC, and CERT-In must be told by 10:50 UTC.
 
 On screen: the step text, the Linux cell.
 
@@ -32,7 +32,7 @@ Now file the CERT-In report with what you know. You won't know everything yet, a
 
 *After it runs:*
 
-Here's the filled form. The reporter is the CISO, Meenal Rao, with her contact details. The organisation and its sector, finance, regulated by the RBI. The time it occurred, 03:10 UTC, and the time it was detected, 04:50 UTC, which matches the evidence. The incident type: data breach, because personal data was taken by someone who shouldn't have it. Personal data is marked. Then the indicators, the affected system, the loan app's API, and the actions so far, such as blocking the address. It's filed before 10:50 UTC. The form also wants the attacking address, 198.51.100.66, and how many records were exposed. Then advance the clock and read the inbox. CERT-In asks you to preserve the API and WAF logs and confirm how the servers keep time. Then the CISO writes: the missing ownership check was released on the twenty-first of May, and the developers searched back to then. That changes the facts, so you send an update. Later the press office says a journalist has a sample of customer records. Every message needs an answer. Remember, CERT-In is only one clock. The DPDP Board and the RBI have their own, and the seminar covers all of them. Answer the question: data breach.
+Here's the filled form. The reporter is the CISO, Meenal Rao, with her contact details. The organisation and its sector, finance, regulated by the RBI. The time it occurred, 03:10 UTC, and the time it was detected, 04:50 UTC, which matches the evidence. The incident type: data breach, because personal data was taken by someone who shouldn't have it. Personal data is marked. Then the indicators, the affected system, the loan app's API, and the actions so far, such as blocking the address. It's filed before 10:50 UTC. The form also wants the attacking address, 198.51.100.66, and how many records were exposed. Then advance the clock and read the inbox. CERT-In asks you to preserve the API and WAF logs and confirm how the servers keep time. Then the CISO writes: the missing ownership check was released on the twenty-first of May, and the developers searched back to then. That changes the facts, so you send an update. Later the press office says a journalist has a sample of customer records. Every message needs an answer. Remember, CERT-In is only one clock. The DPDP Board and the RBI have their own, and the seminar covers all of them. And the answer to the question: data breach.
 
 On screen: the step text, the certin tool with the model answer.
 
@@ -53,6 +53,6 @@ To recap. The clock starts when you noticed, not when the attack began. Convert 
 0:29 1. The setting
 0:58 2. Start the clock
 2:12 3. File with CERT-In inside six hours
-4:06 4. Where next
-4:36 Wrap-up
+4:08 4. Where next
+4:38 Wrap-up
 ```

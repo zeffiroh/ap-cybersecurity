@@ -154,7 +154,20 @@
    "chapter": "3. Compare with the other scanners"
   },
   {
-   "say": "Step three: the platform team also ran Trivy on the built image, Checkov on the Terraform and Prowler on the live account. Monsoon's cloud provider isn't one we can reach from here, so we read their saved output."
+   "use": "term",
+   "at": [
+    0.5,
+    0.45
+   ],
+   "keys": [
+    "ctrl+u"
+   ],
+   "type": "ls -l captured",
+   "wait": 2,
+   "cps": 16
+  },
+  {
+   "after": "Step three: three saved reports. The platform team also ran Trivy on the built image, Checkov on the Terraform and Prowler on the live account. Monsoon's cloud provider isn't one we can reach from here, so we read their saved output, one file at a time."
   },
   {
    "use": "term",
@@ -207,7 +220,20 @@
    "chapter": "4. What the leaked key did"
   },
   {
-   "say": "Step four: follow the key into the cloud. The audit trail records every call."
+   "use": "term",
+   "at": [
+    0.5,
+    0.45
+   ],
+   "keys": [
+    "ctrl+u"
+   ],
+   "type": "grep -n SCKA4TQ7WZ0M2RB8 repo/git-history.patch; grep -c SCKA4TQ7WZ0M2RB8 cloud/audit.json",
+   "wait": 2.5,
+   "cps": 16
+  },
+  {
+   "after": "Step four: follow the key into the cloud. Line nine of the patch is the deleted line with the key ID. The audit trail, which records every call to the account, has that same key on fifteen calls. Now let's see what each of them did."
   },
   {
    "use": "term",
@@ -234,7 +260,20 @@
    "chapter": "5. Least privilege for the pipeline"
   },
   {
-   "say": "Step five: the CI key needed to do one thing, deploy cart-api, and it was allowed to do everything. The same replay script we used in the identity seminar checks every recorded call against a policy."
+   "use": "term",
+   "at": [
+    0.5,
+    0.45
+   ],
+   "keys": [
+    "ctrl+u"
+   ],
+   "type": "jq '.identities[] | select(.name==\"ci-deployer\") | .policies' cloud/policies.json",
+   "wait": 2.5,
+   "cps": 16
+  },
+  {
+   "after": "Step five: this is ci-deployer's policy today. One statement: allow star, every action, on star, every resource. The key needed to do one thing, deploy cart-api, and it was allowed to do everything. The same replay script we used in the identity seminar checks every recorded call against a policy."
   },
   {
    "use": "term",
@@ -271,10 +310,50 @@
    ]
   },
   {
-   "chapter": "6. Rank every finding"
+   "chapter": "6. Scan the staging network"
   },
   {
-   "say": "Step six: ten findings, one small team. CVSS scores matter, but two facts matter more: is it reachable from the internet, and is it already being exploited? This DuckDB query ranks the register by those first."
+   "use": "term",
+   "at": [
+    0.5,
+    0.45
+   ],
+   "keys": [
+    "ctrl+u"
+   ],
+   "type": "column -t -s '|' staging/hosts.txt",
+   "wait": 2.5,
+   "cps": 16
+  },
+  {
+   "after": "Step six: the code scan read what's written down. This is what's running: the staging asset list. Three hosts: cart-api with SSH, the website and a debug port 3000, a worker with an old OpenSSH 7.9, and the orders database."
+  },
+  {
+   "use": "term",
+   "at": [
+    0.5,
+    0.45
+   ],
+   "keys": [
+    "ctrl+u"
+   ],
+   "type": "grep -o 'sudo=[^ ]*' staging/scan_creds.txt",
+   "wait": 2,
+   "cps": 16
+  },
+  {
+   "after": "The scan account can sign in to two of them and read the installed packages. The worker has sudo 1.8.27-1+deb10u2, one release before Debian's fix for the Baron Samedit flaw, which attackers are known to use. On the course site, the Vulnerability scanner runs this as a credentialed scan in tonight's 22:00 window, and sends its five findings to patch priority."
+  },
+  {
+   "keys": [
+    "ctrl+l"
+   ]
+  },
+  {
+   "chapter": "7. Rank every finding"
+  },
+  {
+   "say": "Step seven: ten findings, one small team. CVSS scores matter, but two facts matter more: is it reachable from the internet, and is it already being exploited? This DuckDB query ranks the register by those first."
   },
   {
    "use": "term",
@@ -298,10 +377,10 @@
    ]
   },
   {
-   "chapter": "7. Write the pipeline gate"
+   "chapter": "8. Write the pipeline gate"
   },
   {
-   "say": "Step seven: everything so far fixes today. The gate stops tomorrow. Be strict where a mistake is expensive and light where it isn't. A gate that blocks everything teaches people to go around it."
+   "say": "Step eight: everything so far fixes today. The gate stops tomorrow. Be strict where a mistake is expensive and light where it isn't. A gate that blocks everything teaches people to go around it."
   },
   {
    "open": "mousepad gate.yml",
@@ -346,10 +425,10 @@
    ]
   },
   {
-   "chapter": "8. Automate the response"
+   "chapter": "9. Automate the response"
   },
   {
-   "say": "Step eight: the miner started at three in the morning, Bengaluru time. A SOAR playbook does the routine part automatically and leaves the judgement to a person. These are the cloud alerts it would have worked on."
+   "say": "Step nine: the miner started at three in the morning, Bengaluru time. A SOAR playbook does the routine part automatically and leaves the judgement to a person. These are the cloud alerts it would have worked on."
   },
   {
    "use": "term",
@@ -373,10 +452,10 @@
    ]
   },
   {
-   "chapter": "9. A tested Python check"
+   "chapter": "10. A tested Python check"
   },
   {
-   "say": "Step nine: write the secret check ourselves, and test it before we trust it. Six rules, one per kind of secret. The password rule skips anything that starts with a dollar sign or var dot, because those are pointers, not secrets. Then five asserts, and only then a run over the whole repository."
+   "say": "Step ten: write the secret check ourselves, and test it before we trust it. Six rules, one per kind of secret. The password rule skips anything that starts with a dollar sign or var dot, because those are pointers, not secrets. Then five asserts, and only then a run over the whole repository."
   },
   {
    "open": "mousepad check.py",
@@ -419,10 +498,10 @@
    ]
   },
   {
-   "chapter": "10. Hand in"
+   "chapter": "11. Hand in"
   },
   {
-   "say": "Step ten: hand in. The course notebook carries the scan results, the policy replay at zero and zero, the ranked register, the gate, the playbook run and the Python tests."
+   "say": "Step eleven: hand in. The course notebook carries the scan results, the policy replay at zero and zero, the ranked register, the gate, the playbook run and the Python tests."
   },
   {
    "use": "term",

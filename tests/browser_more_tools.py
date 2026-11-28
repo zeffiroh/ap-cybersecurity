@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import browser_bench as BB
 import browser_soc as B
 
 check, msg, mount = B.check, B.msg, B.mount
@@ -27,6 +28,23 @@ def ir(page, cases):
     mount(page, "proctree", cases["quietdns"])
     m = msg(page)
     check("with warnings" in m and page.locator(".tr-flag").count() >= 2, f"the process tree flags the downloaded program ({m[:90]})")
+    mount(page, "edr", cases["quietdns"])
+    first = page.locator('[data-r="dlist"] tr[data-k]').first
+    check("Critical" in first.inner_text() and "T1071.004" in first.inner_text() and "msteams-update.exe" in first.inner_text(), "the EDR console puts the DNS tunnel first, as critical")
+    first.click()
+    page.click('[data-a="iso"]')
+    check("can now talk only to this console" in msg(page), f"isolating the laptop explains what still works ({msg(page)[:80]})")
+    page.locator(".ed-n", has_text="msteams-update.exe").click()
+    page.click('[data-a="killtree"]')
+    check("scheduled task" in msg(page) and "Quarantine the file too" in msg(page), f"killing without quarantine warns that the scheduled task brings it back ({msg(page)[:90]})")
+    page.click('[data-a="quar"]')
+    page.locator(".ed-n", has_text="ms-teams.exe").click()
+    page.click('[data-a="kill"]')
+    check("normal system process" in msg(page), "killing the real Teams, started by Windows, is warned about")
+    page.click('[data-r="done"]')
+    check(msg(page).startswith("Isolated 1 host, killed 3 processes, quarantined 1 file"), f"the response is saved ({msg(page)[:80]})")
+    mount(page, "edr", cases["miner"])
+    check("Critical" in page.inner_text('[data-r="dlist"]') and "mining-pool port" in page.inner_text('[data-r="dlist"]'), "on the Linux build server the EDR console catches the coin miner")
     mount(page, "hex", cases["web01"])
     page.select_option('[data-r="file"]', "suspect/kworkerd")
     m = click_wait(page, '[data-r="hash"]', "Hashed")
@@ -68,6 +86,7 @@ def eng(page, cases):
     check(page.inner_text('[data-r="score"]').startswith("8.8"), "the CVSS calculator gives EternalBlue's 8.8")
     page.click('[data-r="rank"]')
     check("LAB-2026-0101" in page.locator('[data-r="list"] tr').nth(1).inner_text(), "the exploited, internet-facing upload bug ranks first")
+    vulnscan(page, cases)
     mount(page, "identity", cases["insider"])
     page.click('[data-t="paths"]')
     page.select_option('[data-r="goal"]', "dc01")
@@ -85,6 +104,89 @@ def eng(page, cases):
     page.select_option('[data-r="ex"]', "access")
     m = click_wait(page, '[data-r="go"]', "lines parsed")
     check("13 of 13" in m, f"the access log pattern parses every line ({m[:60]})")
+
+
+def vulnscan(page, cases):
+    web = dict(cases["web01"])
+    for n in ("hosts.txt", "scan_creds.txt"):
+        web["net/" + n] = (B.CASES / "web01" / "net" / n).read_text(encoding="utf-8")
+    row = lambda k: page.locator(f"[data-r=flist] tr[data-k='{k}']")
+
+    def scan(button="go"):
+        page.click(f'[data-r="{button}"]')
+        page.wait_for_function("() => /Scan of \\d+ hosts? finished/.test(document.querySelector('[data-r=msg]').textContent)", timeout=30000)
+        return msg(page)
+
+    mount(page, "vulnscan", web)
+    page.fill('[data-r="targets"]', "203.0.113.7")
+    page.click('[data-r="go"]')
+    check(msg(page).startswith("Not in scope: 203.0.113.7"), f"the scanner refuses the attacker's server as out of scope ({msg(page)[:70]})")
+    page.fill('[data-r="targets"]', "10.0.0.0/24")
+    page.select_option('[data-r="when"]', "now")
+    m = scan()
+    check("production server" in m or "production servers" in page.inner_text('[data-r="logtext"]'), "scanning db01 and web01 at 14:00 on a weekday is warned about")
+    page.click('[data-t="scope"]')
+    page.select_option('[data-r="when"]', "window")
+    m = scan()
+    check("18 findings" in m and "1 critical" in m and "2 known to be exploited" in m, f"a safe scan of web01's network counts the findings ({m[:120]})")
+    check(page.locator("[data-r=flist] tr[data-k]").first.get_attribute("data-k").startswith("AV-1501@"), "known exploited sorts to the top")
+    row("AV-1501@10.0.0.5:80").click()
+    check(msg(page).startswith("AV-1501 on web01:80: High 8.8. Known exploited"), f"opening a finding says why it comes first ({msg(page)[:80]})")
+    row("AV-1001@10.0.0.5:22").click()
+    check("3ubuntu0.10" in page.inner_text("[data-r=detail]") and "very likely a false positive" in page.inner_text("[data-r=detail]"), "the OpenSSH finding explains the back-ported package")
+    page.select_option('[data-r="ts"]', "fp")
+    page.fill('[data-r="why"]', "short")
+    page.click('[data-r="tri"]')
+    check("needs a reason" in msg(page), "a false positive without a reason is refused")
+    page.fill('[data-r="why"]', "Ubuntu package 1:8.9p1-3ubuntu0.10 has the back-ported fix")
+    page.click('[data-r="tri"]')
+    check(msg(page).startswith("False positive: AV-1001@10.0.0.5:22."), f"the false positive is saved with its proof ({msg(page)[:80]})")
+    row("AV-1003@10.0.0.5:22").click()
+    page.select_option('[data-r="ts"]', "accepted")
+    page.fill('[data-r="owner"]', "")
+    page.click('[data-r="tri"]')
+    check("needs an owner" in msg(page), "an accepted risk without an owner and a review date is refused")
+    page.fill('[data-r="owner"]', "Web team lead")
+    page.fill('[data-r="until"]', "2027-01-31")
+    page.click('[data-r="tri"]')
+    check(msg(page).startswith("Accepted risk: AV-1003@10.0.0.5:22.") and "Risk register" in msg(page), f"the accepted risk says where it went ({msg(page)[:100]})")
+    row("AV-1501@10.0.0.5:443").locator("input[data-sel]").check()
+    page.click('[data-r="send"]')
+    check(msg(page).startswith("Sent 1 finding to CVSS and patch priority"), f"chosen findings go to patch priority ({msg(page)[:60]})")
+    mount(page, "patch", web)
+    check("1 sent from the Vulnerability scanner" in page.inner_text("[data-r=note]"), "patch priority picks up what the scanner sent, without retyping")
+    page.click('[data-r="rank"]')
+    check("Uploaded files run as PHP (port 443)" in page.inner_text('[data-r="list"]'), "the sent finding is ranked with the case's list")
+    mount(page, "risk", web)
+    check("1 accepted risk waiting" in page.inner_text("[data-r=note]") and page.is_visible('[data-r="scan"]'), "the Risk register sees the scanner's accepted risk")
+    page.click('[data-r="scan"]')
+    check(msg(page).startswith("Added 1 accepted risk from the Vulnerability scanner"), f"the accepted risk is added without retyping ({msg(page)[:80]})")
+    vals = page.eval_on_selector_all('[data-r="tbl"] input', "xs => xs.map(x => x.value)")
+    check("web01:22" in vals and "Web team lead" in vals and "2027-01-31" in vals, f"the row keeps the asset, owner and review date ({vals[-9:]})")
+    page.click('[data-r="scan"]')
+    check("already in the register" in msg(page), "adding twice doesn't make a duplicate")
+    page.locator('[data-r="tbl"] [data-del]').last.click()
+    mount(page, "harden", cases["web01"])
+    page.select_option('[data-r="file"]', "config/sshd_config")
+    page.fill('[data-r="text"]', page.input_value('[data-r="text"]').replace("PasswordAuthentication yes", "PasswordAuthentication no"))
+    click_wait(page, '[data-r="go"]', "checks pass")
+    mount(page, "vulnscan", web)
+    page.select_option('[data-r="when"]', "window")
+    scan()
+    page.click('[data-t="scope"]')
+    check(row("AV-1003@10.0.0.5:22").count() == 0 and row("AV-1001@10.0.0.5:22").count() == 1, "a fix made in the Hardening audit is gone on the next scan, the rest stays")
+    page.select_option('[data-r="type"]', "cred")
+    m = scan("rescan")
+    check(m.startswith("Rescan:") and "AV-1001@10.0.0.5:22" in m, f"a credentialed rescan proves the OpenSSH finding away ({m[:100]})")
+    check("Not affected (proved by local checks): AV-1001 on web01:22" in page.inner_text("[data-r=flist]"), "the proof is shown under the findings")
+    check(row("AV-2001@10.0.0.9:0").count() == 1, "the credentialed scan finds Log4Shell on db01, which the network scan can't see")
+    page.click('[data-t="scope"]')
+    page.select_option('[data-r="type"]', "safe")
+    page.select_option('[data-r="where"]', "internet")
+    scan()
+    keys = page.eval_on_selector_all("[data-r=flist] tr[data-k]", "rs => rs.map(r => r.getAttribute('data-k'))")
+    check(keys and all(k.startswith(("AV-11", "AV-15")) and k.endswith((":80", ":443")) for k in keys), f"from the internet only the web ports the firewall allows are seen ({keys[:4]})")
+    page.evaluate("() => Object.keys(localStorage).filter(k => k.startsWith('aayat-share-')).forEach(k => localStorage.removeItem(k))")
 
 
 def cloud_pen_grc(page, cases):
@@ -202,6 +304,174 @@ def evidence(browser, base):
     page.close()
 
 
+BENCH_SRC = Path(__file__).resolve().parents[1] / "source" / "benches"
+
+
+def bench_desk(browser, base, trial=False):
+    page = browser.new_page(viewport={"width": 1500, "height": 950})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    if not trial:
+        page.add_init_script(BB.LABS)
+    page.goto(base + "/workstation.html" + ("?trial=1" if trial else ""))
+    page.wait_for_selector(".ws-signbtn", timeout=30000)
+    page.click(".ws-signbtn")
+    page.wait_for_function("() => window.AayatDesk && window.AayatBench && document.querySelector('#ws-start-menu [data-p=benches]')", timeout=30000)
+    page.evaluate("() => document.querySelectorAll('.ws-win [data-w=close]').forEach(b => b.click())")
+    return page, errors
+
+
+def bench_win(page):
+    return page.locator(".ws-win", has=page.locator(".sb"))
+
+
+def benches(browser, base):
+    import json
+    page, errors = bench_desk(browser, base)
+    index = json.loads((B.SITE / "assets" / "bench" / "index.json").read_text(encoding="utf-8"))
+    soft = [b for b in index if b["program"] != "bench"]
+    check(len(soft) == len([d for d in BENCH_SRC.iterdir() if (d / "bench.json").exists()]), f"every program bench in source\\benches is in the index ({len(soft)})")
+    page.click("#ws-start")
+    page.click("#ws-start-menu [data-p=benches]")
+    page.wait_for_selector(".sb-steps li", timeout=20000)
+    check(bench_win(page).count() == 1, "Start, Workplace, Practice benches opens the bench window")
+    for b in index:
+        if b["program"] == "bench":
+            page.evaluate("(id) => AayatDesk.run('bench', { bench: 'practice:' + id })", b["id"])
+            page.wait_for_selector(".hb-tasks li", timeout=20000)
+            check(page.locator(".hb-tasks li").count() > 0, f"the network bench {b['id']} opens on the Hardware bench with its work order")
+            page.evaluate("() => document.querySelectorAll('.ws-win').forEach(w => { if (w.querySelector('.hb')) w.querySelector('[data-w=close]').click(); })")
+            continue
+        src = json.loads((BENCH_SRC / b["id"] / "bench.json").read_text(encoding="utf-8"))
+        page.evaluate("(id) => AayatBench.soft({ bench: id })", b["id"])
+        page.wait_for_function("(n) => document.querySelectorAll('.sb-steps > li').length === n", arg=len(src["steps"]), timeout=20000)
+        for lv in ("walk", "practice", "solo"):
+            page.select_option(".sb [data-r=lv]", lv)
+            want = src["steps"][0]["walk" if lv == "walk" else "task"]
+            check(want[:40] in page.inner_text(".sb-steps"), f"{b['id']}: the {lv} level shows its own step text")
+            check((page.locator(".sb-hint").count() == 0) == (lv == "solo"), f"{b['id']}: hints at {lv} are {'gone' if lv == 'solo' else 'there'}")
+        page.select_option(".sb [data-r=lv]", "walk")
+        page.click(".sb [data-r=go]")
+        page.wait_for_selector(f".ws-win[aria-label*='practice bench'] .tl-box [data-r=note]", timeout=20000)
+        page.wait_for_function("() => { const n = document.querySelector('.ws-win[aria-label*=\"practice bench\"] [data-r=note]'); return n && n.textContent && !/Loading/.test(n.textContent); }", timeout=30000)
+        check(page.locator(".sb-steps > li").first.get_attribute("class") == "ok", f"{b['id']}: opening the program from the bench ticks the first step")
+        status = page.inner_text(".ws-win[aria-label*='practice bench'] .ws-status")
+        check("practice bench" in status, f"{b['id']}: the program says it is on the practice bench ({status[:80]})")
+        for s in src["steps"]:
+            for j, (q, a) in enumerate(s.get("ask", [])):
+                form = page.locator(f".sb-ask[data-ask='{s['id']}.{j}']")
+                if j == 0 and s["id"] == src["steps"][1]["id"]:
+                    form.locator("input").fill("not the answer")
+                    form.locator("button").click()
+                    page.wait_for_function("(k) => /Not quite/.test(document.querySelector(`.sb-ask[data-ask='${k}'] [data-m]`).textContent)", arg=f"{s['id']}.{j}", timeout=5000)
+                form.locator("input").fill(a[0] if isinstance(a, list) else a)
+                form.locator("button").click()
+                page.wait_for_selector(f".sb-ask.ok[data-ask='{s['id']}.{j}']", timeout=5000)
+        done = page.locator(".sb-steps > li.ok").count()
+        check(done == len(src["steps"]), f"{b['id']}: every step's answers are accepted ({done} of {len(src['steps'])})")
+        page.evaluate("() => document.querySelectorAll('.ws-win').forEach(w => { if (/practice bench/.test(w.getAttribute('aria-label'))) w.querySelector('[data-w=close]').click(); })")
+    edr(page)
+    vulnscan_bench(page)
+    check(not errors, f"no page errors on the practice benches ({errors[:3]})")
+    page.close()
+    page, errors = bench_desk(browser, base, trial=True)
+    page.evaluate("() => AayatDesk.run('benches')")
+    page.wait_for_selector(".sb-steps li", timeout=20000)
+    check(not page.is_disabled(".sb [data-r=go]"), "on the trial desk the free bench can be played")
+    check(not errors, f"no page errors on the trial desk's benches ({errors[:3]})")
+    page.close()
+
+
+def edr(page):
+    page.evaluate("() => AayatBench.soft({ bench: 'edr-marigold' })")
+    page.wait_for_selector(".sb-steps li", timeout=20000)
+    page.click(".sb [data-r=go]")
+    win = page.locator(".ws-win[aria-label='EDR console: practice bench']").last
+    win.locator("[data-r=dlist] tr[data-k]").first.wait_for(timeout=20000)
+    rows = win.locator("[data-r=dlist] tr[data-k]").count()
+    check(rows == 12, f"the EDR console reads the bench's own evidence: 12 detections ({rows})")
+    first = win.locator("[data-r=dlist] tr[data-k]").first.inner_text()
+    check("fs01" in first and "Critical" in first, "the backup decoy sorts to the top as critical, so the student has to judge it")
+    check("lsass" in win.locator("[data-r=dlist]").inner_text(), "the lsass dump on recep-pc01 is listed")
+
+    def host(h):
+        win.locator(".tl-tabs [data-t=hosts]").click()
+        win.locator(f"tr[data-h='{h}']").click()
+
+    def proc(pid):
+        win.locator(f".ed-n[data-k$='|{pid}']").click()
+
+    host("fs01")
+    win.locator("[data-a=iso]").click()
+    win.locator("[data-r=done]").click()
+    page.wait_for_selector(".sb-fix .sb-why li", timeout=5000)
+    why = page.inner_text(".sb-fix")
+    check("fs01 or doc-lt02 is isolated" in why and "checks pass" in why, f"isolating the file server is caught, with the reason ({why[:120]})")
+    host("fs01")
+    win.locator("[data-a=iso]").click()
+    tp = {"acct-pc03": [3712, 3840, 3901, 3955], "recep-pc01": [6120, 6188]}
+    fp = {"fs01": [8812, 9140, 9476], "recep-pc01": [4410], "acct-pc03": [5120], "doc-lt02": [4022]}
+    win.locator(".tl-tabs [data-t=det]").click()
+    for verdict, group in (("tp", tp), ("fp", fp)):
+        for h, pids in group.items():
+            for pid in pids:
+                win.locator(f"[data-r=dlist] select[data-v='{h}|{pid}']").select_option(verdict)
+    host("acct-pc03")
+    win.locator("[data-a=iso]").click()
+    proc(3712)
+    win.locator("[data-a=killtree]").click()
+    proc(3840)
+    win.locator("[data-a=quar]").click()
+    host("recep-pc01")
+    win.locator("[data-a=iso]").click()
+    proc(6120)
+    win.locator("[data-a=killtree]").click()
+    win.locator("[data-a=quar]").click()
+    win.locator("[data-r=done]").click()
+    page.wait_for_selector(".sb-fix.ok", timeout=5000)
+    check("Contained." in page.inner_text(".sb-fix"), "the right response passes fix and prove")
+    check("complete" in page.inner_text(".sb [data-r=count]"), f"the bench is complete ({page.inner_text('.sb [data-r=count]')})")
+    saved = page.evaluate("() => JSON.parse(localStorage.getItem('ws-sbench-edr-marigold'))")
+    check(bool(saved and saved.get("doneAt") and saved.get("fixedAt")), "progress is saved like a lab")
+    page.evaluate("() => document.querySelectorAll('.ws-win').forEach(w => { if (w.querySelector('.sb')) w.querySelector('[data-w=close]').click(); })")
+    win.locator(".ws-menubar [data-m=file]").click()
+    page.locator("#ws-ctx button", has_text="Practice bench").click()
+    page.wait_for_selector(".sb-steps li", timeout=20000)
+    check(page.input_value(".sb [data-r=pick]") == "soft:edr-marigold", "the program's File menu opens its own practice bench")
+
+
+def vulnscan_bench(page):
+    page.evaluate("() => document.querySelectorAll('.ws-win').forEach(w => { if (w.querySelector('.sb') || /practice bench/.test(w.getAttribute('aria-label'))) w.querySelector('[data-w=close]').click(); })")
+    page.evaluate("() => AayatBench.soft({ bench: 'vulnscan-tulsi' })")
+    page.wait_for_selector(".sb-steps li", timeout=20000)
+    page.click(".sb [data-r=go]")
+    win = page.locator(".ws-win[aria-label='Vulnerability scanner: practice bench']").last
+    win.locator("[data-r=known] tr").nth(1).wait_for(timeout=20000)
+    check("no: not in scope" in win.locator("[data-r=known]").inner_text(), "the bench's asset list marks SkyRoute's server as not ours")
+    win.locator("[data-r=when]").select_option("window")
+    win.locator("[data-r=type]").select_option("cred")
+    win.locator("[data-r=go]").click()
+    win.locator("[data-r=flist] tr[data-k]").first.wait_for(timeout=30000)
+
+    def mark(key, status, why=""):
+        win.locator(f"[data-r=flist] tr[data-k='{key}']").click()
+        win.locator("[data-r=ts]").select_option(status)
+        if why:
+            win.locator("[data-r=why]").fill(why)
+        win.locator("[data-r=tri]").click()
+
+    mark("AV-1201@192.168.20.10:445", "fp", "the scanner is wrong about this one")
+    page.wait_for_selector(".sb-fix .sb-why li", timeout=5000)
+    check("real problem is marked as a false positive" in page.inner_text(".sb-fix"), "marking a real problem as a false positive is caught, with the reason")
+    mark("AV-1201@192.168.20.10:445", "confirmed")
+    mark("AV-2002@192.168.20.10:0", "confirmed")
+    mark("AV-1003@192.168.20.20:22", "confirmed")
+    mark("AV-1111@192.168.20.20:443", "fp", "Ubuntu 22.04 package nginx 1.18.0-6ubuntu14.4, supported until April 2027")
+    page.wait_for_selector(".sb-fix.ok", timeout=5000)
+    check("insurer can trust" in page.inner_text(".sb-fix"), "the right triage from a credentialed scan passes fix and prove")
+    page.evaluate("() => document.querySelectorAll('.ws-win').forEach(w => { if (w.querySelector('.sb') || /practice bench/.test(w.getAttribute('aria-label'))) w.querySelector('[data-w=close]').click(); })")
+
+
 def main():
     from playwright.sync_api import sync_playwright
     sys.stdout.reconfigure(encoding="utf-8")
@@ -209,7 +479,7 @@ def main():
     with socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler) as server:
         base = f"http://127.0.0.1:{server.server_address[1]}"
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        cases = {c: B.case_files(c) for c in ("phish", "web01", "quietdns", "ddos", "insider", "cloudkey")}
+        cases = {c: B.case_files(c) for c in ("phish", "web01", "quietdns", "ddos", "insider", "cloudkey", "miner")}
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page, errors = B.open_page(browser, base)
@@ -227,6 +497,11 @@ def main():
                 evidence(browser, base)
             except Exception as e:
                 check(False, f"the evidence check ran ({e.__class__.__name__}: {str(e)[:200]})")
+            print("Practice benches")
+            try:
+                benches(browser, base)
+            except Exception as e:
+                check(False, f"the practice benches check ran ({e.__class__.__name__}: {str(e)[:240]})")
             print("Notebook: playbook and More tools")
             try:
                 notebook(browser, base)

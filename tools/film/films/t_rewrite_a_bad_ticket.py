@@ -1,30 +1,29 @@
 from kit import TREE, after, build, chapter, clear, close, cmd, edit, files_window, save_note, say, term, wait, write
 
-TRIAGE = """TRIAGE NOTE  AL-2203  Office document with macros opened from the internet
+T_FIRED = """TRIAGE NOTE  AL-2203  Office document with macros opened from the internet
 Analyst: day shift SOC    Written: 2026-11-02 10:05 UTC    All times UTC
-
 What fired
   09:02:44 UTC  AL-2203 on hr-pc07 (priya.nair): INV-30412.docm enabled macros.
-
-What I checked (repeat these)
+"""
+T_CHECKED = """What I checked (repeat these)
   grep 4A1F21C02 mail.log
   awk with strftime on proxy.log (epoch to UTC)
   python3 tree.py hr-pc07 (process tree from process.csv)
-
-What I found (fact, source)
+"""
+T_FOUND = """What I found (fact, source)
   08:51:09  invoice from kestrel-logistlcs.com delivered to 3 mailboxes (mail.log)
-  09:02:31  hr-pc07 downloaded INV-30412.docm, 48 KB (proxy.log)
-  09:02:55  WINWORD started cmd, then hidden PowerShell upd.ps1 (process.csv)
-  09:03:09  hr-pc07 downloaded s2.bin from cdn-update-check.net (proxy.log)
-
-What I don't know yet
-  Whether the other two people opened the email. Whether anything left the network.
-
+  09:02:31  hr-pc07 downloaded INV-30412.docm (proxy.log)
+  09:02:55  WINWORD started cmd, then hidden PowerShell upd.ps1, then svchost-upd.exe (process.csv)
+  09:03:09  hr-pc07 downloaded s2.bin from cdn-update-check.net, then HTTPS to it every 5 min (proxy.log)
+  09:20:47  fin-pc02 tried the same link; the proxy blocked it (proxy.log)
+  09:41     svchost-upd.exe mapped \\\\fs01\\shared and renamed files .kestrel-locked (process.csv)
+"""
+T_REST = """What I don't know yet
+  Whether tomas.reyes opened the email. Whether anything left the network over HTTPS.
 Disposition
-  ESCALATE. Macro document led to a downloaded program.
-
+  ESCALATE. Macro document led to a downloaded program and encrypted files on fs01.
 Next and owner
-  Incident lead decides containment. SOC owns the queue.
+  Incident lead decides containment of fs01. SOC owns the queue.
 """
 
 scenes = [
@@ -47,19 +46,26 @@ scenes = [
  chapter("2. Find the facts behind the ticket"),
  say("So find the facts behind the ticket. The mail log first."),
  cmd("grep 4A1F21C02 mail.log", 3),
- cmd("awk '{ print strftime(\"%H:%M:%S\", $1, 1), $3, $4, $7 }' proxy.log", 3.5),
- after("The proxy log keeps times as seconds since 1970, so awk turns them into readable UTC. Now what ran on the HR PC."),
+ after("Message 4A1F21C02 arrived at 08:51, from kestrel-logistlcs.com. Read that name slowly: it's logistlcs, with an L where the I should be. It went to three mailboxes. Now the proxy log. It keeps times as seconds since 1970, so awk turns them into readable UTC."),
+ cmd("awk '{ print strftime(\"%H:%M:%S\", $1, 1), $3, $4, $7 }' proxy.log", 3.5, cps=30),
+ after("10.20.0.14 is hr-pc07, the HR laptop. It downloads the invoice document at 09:02, then a file called s2.bin a minute later, and then it calls the same server every five minutes. The finance laptop tried the same link at 09:20, and the proxy blocked it. Now what ran on the HR laptop."),
  cmd("python3 tree.py hr-pc07", 3.5),
- after("Word started cmd, which started a hidden PowerShell. That's the fact the ticket was missing."),
+ after("Word started cmd, which started a hidden PowerShell, which started svchost-upd.exe from the Public folder. And at 09:41 that program maps the shared drive on fs01 and walks it, adding .kestrel-locked to every file. That's ransomware, and it's what the helpdesk meant by files with funny names. None of this is in the ticket."),
  clear,
 
  chapter("3. Write the triage note"),
  say("Now rewrite ticket 88213 as a triage note for alert AL-2203. Three rules make notes useful. One time zone for everything, UTC here, written every time. Every fact says where you saw it, and guesses go under what I don't know yet. And write the exact searches you ran, so the next person can repeat them without asking you."),
  cmd("mkdir -p notes && ls", 1),
  edit("notes/triage-AL-2203.txt"),
- write(TRIAGE, cps=44),
+ write(T_FIRED, cps=60),
+ after("What fired: the alert, the host, the user, and the time in UTC."),
+ write(T_CHECKED, cps=60),
+ after("What I checked: the exact searches, so anyone can run them again."),
+ write(T_FOUND, cps=60),
+ after("What I found: each fact with its time and its source."),
+ write(T_REST, cps=60),
+ after("What I don't know yet, which is never empty. Then the disposition, escalate, and who owns it now."),
  save_note(),
- after("What fired. What I checked. What I found, each fact with its source. What I don't know yet, never empty. Then the disposition, escalate, and who owns it now."),
  close("note"),
  clear,
 

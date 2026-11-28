@@ -55,6 +55,7 @@
     folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20h4"/>',
     net: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/>',
+    radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="15.5" cy="8.5" r="1"/>',
     power: '<path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -68,7 +69,7 @@
   var TINT = { terminal: "#2b2f36", files: "#d89a2b", mail: "#2d74c4", chat: "#3a9d6a", notes: "#c9a227", help: "#5d6b7a", text: "#7a8796",
     packets: "#1f7a8c", events: "#6a4c93", siem: "#c0392b", alerts: "#d35400", shield: "#2c5f8a", flame: "#b03a2e", gear: "#4a5a6a", cloud: "#2980b9", target: "#7d3c98", scales: "#5b6c3a", folder: "#d89a2b", ticket: "#16a085", rack: "#34495e", rdp: "#1e5aa8", net: "#2c7a7b", bench: "#8a5a2b" };
   var GROUP_ICON = { "SOC analyst": "shield", "Incident responder": "flame", "Security engineer": "gear", "Cloud and DevSecOps": "cloud", "Penetration tester": "target", "Governance and risk": "scales" };
-  var TOOL_ICON = { packets: "packets", events: "events", siem: "siem", alerts: "alerts", email: "mail", logsearch: "siem", timeline: "events", proctree: "events", netstarter: "net", netsim: "net", netemu: "net" };
+  var TOOL_ICON = { packets: "packets", events: "events", siem: "siem", alerts: "alerts", email: "mail", logsearch: "siem", timeline: "events", proctree: "events", edr: "shield", vulnscan: "radar", netstarter: "net", netsim: "net", netemu: "net" };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function icon(name, size) {
@@ -104,7 +105,7 @@
     });
     list.forEach(function (p) {
       var go = p.open;
-      p.open = function (st) { emit("app.open", { app: p.id, title: p.title, file: st && st.file || "" }); return go(st); };
+      p.open = function (st) { emit("app.open", { app: p.id, title: p.title, file: st && st.file || "", bench: st && st.bench ? st.bench.id : "" }); return go(st); };
     });
     return list;
   }
@@ -578,7 +579,10 @@
   }
   function tool(d, state) {
     if (!d) return;
-    win(d.title + (state && state.file ? ": " + base(state.file) : ""), TOOL_ICON[d.id] || GROUP_ICON[d.group] || "gear", function (w) {
+    var src = state && state.bench || null;
+    if (src) { state = Object.assign({}, state); delete state.bench; }
+    var where = src ? "practice bench: " + src.title : caseTitle || "no case open", scope = src ? "bench-" + src.id : caseId || "plain";
+    win(d.title + (src ? ": practice bench" : state && state.file ? ": " + base(state.file) : ""), TOOL_ICON[d.id] || GROUP_ICON[d.group] || "gear", function (w) {
       w.body.classList.add("ws-app-body");
       w.body.innerHTML = '<nav class="ws-menubar"><span data-m="file">File</span><span data-m="view">View</span><span data-m="help">Help</span></nav>';
       var host = document.createElement("div");
@@ -586,24 +590,28 @@
       w.body.appendChild(host);
       var bar = document.createElement("div");
       bar.className = "ws-status";
-      bar.textContent = d.title + " · " + (caseTitle || "no case open") + (state && state.file ? " · " + state.file : "") + (d.group ? " · " + d.group : "");
+      bar.textContent = d.title + " · " + where + (state && state.file ? " · " + state.file : "") + (d.group ? " · " + d.group : "");
       w.body.appendChild(bar);
       var zoom = 1;
       w.body.querySelector(".ws-menubar").addEventListener("click", function (e) {
         var m = e.target.getAttribute("data-m");
-        if (m === "file") menu(e, [["Open evidence in Files", function () { browser(); }], ["Open a terminal", function () { terminal(); }], null, ["Close", function () { close(w); }]]);
+        if (m) e.stopPropagation();
+        var B = global.AayatBench;
+        if (m === "file") menu(e, [["Practice bench", function () { if (B && B.forProgram) B.forProgram(d.id); }], null, ["Open evidence in Files", function () { browser(); }], ["Open a terminal", function () { terminal(); }], null, ["Close", function () { close(w); }]]);
         else if (m === "view") menu(e, [["Bigger text", function () { zoom = Math.min(1.4, zoom + 0.1); host.style.fontSize = zoom * 100 + "%"; }], ["Smaller text", function () { zoom = Math.max(0.8, zoom - 0.1); host.style.fontSize = zoom * 100 + "%"; }],
           ["Fill the screen", function () { snap(w.el, "max"); }], ["Left half", function () { snap(w.el, "left"); }], ["Right half", function () { snap(w.el, "right"); }]]);
         else if (m === "help") menu(e, [["How to use this desktop", help], ["Ask the SOC lead", chat]]);
       });
-      var key = "ws-tool-" + (caseId || "plain") + "-" + d.id + (state && state.file ? "-" + state.file : ""), saved = null;
+      var key = "ws-tool-" + scope + "-" + d.id + (state && state.file ? "-" + state.file : ""), saved = null;
       try { saved = JSON.parse(store(key) || "null"); } catch (e) { saved = null; }
       host.addEventListener("click", function (e) {
         var b = e.target.closest("button");
         if (b && host.contains(b)) emit("tool.click", { tool: d.id, label: (b.textContent || b.title || "").trim().slice(0, 80), file: state && state.file || "" });
       });
-      var emitTool = function (kind, data, text) { emit("tool." + kind, { tool: d.id, file: state && state.file || "", data: data || {}, text: text || "" }); };
-      d.mount(host, { state: state || {}, saved: saved, files: loadFiles, emit: emitTool, remember: function (v) { try { store(key, JSON.stringify(v)); } catch (e) { return; } } });
+      var emitTool = function (kind, data, text) { emit("tool." + kind, { tool: d.id, file: state && state.file || "", data: data || {}, text: text || "", bench: src ? src.id : "" }); };
+      if (src) w.bench = src.id;
+      d.mount(host, { state: state || {}, saved: saved, files: src ? src.files : loadFiles, emit: emitTool,
+        net: function (name) { if (src) return src.net ? src.net(name) : null; return caseId && global.AayatVM && global.AayatVM.netFile ? allowed().then(function (ok) { return ok ? global.AayatVM.netFile(caseId, name) : null; }) : null; }, remember: function (v) { try { store(key, JSON.stringify(v)); } catch (e) { return; } } });
     }, { w: 880, h: 540 });
   }
 
@@ -910,7 +918,8 @@
     caseMeta: function () { return caseMeta; }, on: on, emit: emit, hold: hold, release: release, held: function () { return Object.keys(held); }, visible: shown,
     clock: function (iso, speed) { simClock = iso ? { start: Date.parse(iso), real: Date.now(), speed: speed || 1 } : null; clock(); }, now: storyNow,
     pins: function (list) { pins(list || null); }, run: function (id, st) { var p = prog(id); if (p) p.open(st); return !!p; }, program: prog,
-    respond: function (fn) { responder = fn || null; }, chat: function () { chat(); }, labMode: labMode, keys: keysHelp, close: function (w) { close(w); }
+    respond: function (fn) { responder = fn || null; }, chat: function () { chat(); }, labMode: labMode, keys: keysHelp, close: function (w) { close(w); },
+    trial: function () { return trial; }, windows: function () { return wins.slice(); }
   };
   if (document.readyState === "complete") start();
   else global.addEventListener("load", start);

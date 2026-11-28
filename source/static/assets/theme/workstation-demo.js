@@ -12,6 +12,11 @@
     ".dm-rec #dm-cap{min-height:0}.dm-rec #dm-cap small{margin:0;font-size:13px;opacity:.95}.dm-on{outline:4px solid #e0a100!important;outline-offset:2px;transition:outline-color .3s}";
 
   function D() { return global.AayatDesk; }
+  var H = null;
+  function hands() {
+    if (!H) H = global.AayatCursor.init({ speed: function () { return speed; }, paused: function () { return paused; }, skipping: function () { return skip; } });
+    return H;
+  }
   function now() { return (Date.now() - t0) / 1000; }
   function sleep(ms) {
     return new Promise(function (ok) {
@@ -72,14 +77,7 @@
     var inner = all.filter(function (w) { return w.classList.contains("wm-win"); });
     return (inner.length ? inner : all).pop() || null;
   }
-  function find(m) {
-    var root = scope(m["in"]);
-    if (!root) return null;
-    var list = Array.prototype.slice.call(root.querySelectorAll(m.sel || "*"));
-    if (m.text) list = list.filter(function (el) { return ((el.closest("tr") || el).textContent || "").toLowerCase().indexOf(String(m.text).toLowerCase()) >= 0; });
-    list = list.filter(function (el) { return el.offsetParent !== null || el.getClientRects().length; });
-    return list[m.nth || 0] || null;
-  }
+  function find(m) { return hands().query(scope(m["in"]), m); }
   function waitEl(m, ms) {
     return new Promise(function (ok, bad) {
       var end = Date.now() + (ms || 20000);
@@ -103,67 +101,59 @@
     el.classList.add("dm-on");
     if (el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
   }
-  function typeInto(el, text) {
-    el.focus();
-    el.value = "";
-    var chars = String(text), i = 0, step = Math.max(1, Math.ceil(chars.length / 40));
-    return new Promise(function (ok) {
-      (function next() {
-        if (i >= chars.length) { el.dispatchEvent(new Event("input", { bubbles: true })); ok(); return; }
-        el.value += chars.slice(i, i + step);
-        i += step;
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        setTimeout(next, Math.max(5, 35 / speed));
-      })();
+  function typeInto(el, text) { return hands().type(el, text); }
+  function submit(el) { return hands().enter(el); }
+  function realWait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  function openProgram(id, args) {
+    var h = hands(), pin = document.querySelector('.ws-pins [data-p="' + id + '"]'), start = document.getElementById("ws-start"), menu = document.getElementById("ws-start-menu");
+    if (!args && pin && pin.getClientRects().length) return h.click(pin);
+    if (!start || !menu || !start.getClientRects().length) { D().run(id, args); return Promise.resolve(); }
+    return h.click(start).then(function () { return h.wait(380); }).then(function () {
+      var b = menu.querySelector('[data-p="' + id + '"]');
+      if (!b || menu.hidden) { menu.hidden = true; D().run(id, args); return; }
+      if (!args) return h.click(b).then(function () { if (!menu.hidden) menu.hidden = true; });
+      return h.tap(b, function () { menu.hidden = true; D().run(id, args); });
     });
-  }
-  function submit(el) {
-    var f = el.form || el.closest("form");
-    if (f) { if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); return; }
-    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   }
 
   function move(m) {
     if (m.say) return say(m.say);
     if (m.wait) return sleep(m.wait);
     if (m.expect) return until(function () { var r = global.AayatSim && global.AayatSim.state(); return r && r.done[m.expect]; }, m.timeout || 15000, "Objective " + m.expect + " didn't complete").then(function () { return sleep(900); });
-    if (m.open) { D().run(m.open, m.args || undefined); return sleep(m.pause || 1600); }
+    if (m.open) return openProgram(m.open, m.args || null).then(function () { return sleep(m.pause || 1600); });
     if (m.file) { D().open(m.file); return sleep(m.pause || 2600); }
-    if (m.close) { var w = scope(m.close); if (w) { var x = w.querySelector('[data-w="x"], [data-w="close"]'); if (x) x.click(); } return sleep(500); }
+    if (m.close) {
+      var w = scope(m.close), x = w && w.querySelector('[data-w="x"], [data-w="close"]');
+      return (x ? hands().click(x) : Promise.resolve()).then(function () { return sleep(500); });
+    }
     if (m.answer) {
       var spec = { sel: '[data-ask="' + m.answer + '"] input', "in": "Mission" };
-      return waitEl(spec, 30000).then(function (el) { mark(el.closest("form")); return typeInto(el, m.value); }).then(function () { return sleep(500); }).then(function () {
-        submit(find(spec));
+      return waitEl(spec, 30000).then(function (el) { mark(el.closest("form")); return typeInto(el, m.value); }).then(function () { return sleep(400); }).then(function () {
+        return submit(find(spec));
+      }).then(function () {
         return until(function () { var r = global.AayatSim && global.AayatSim.state(); return r && r.done[m.answer]; }, 8000, "The answer \"" + m.value + "\" didn't complete objective " + m.answer);
       }).then(function () { return sleep(1200); });
     }
     if (m.type) {
       var t = { sel: "form input", "in": m["in"] || "Terminal" };
-      return waitEl(t, 30000).then(function (el) { mark(el.closest("form")); return typeInto(el, m.type).then(function () { return sleep(400); }).then(function () { submit(el); return sleep(300); }).then(function () {
+      return waitEl(t, 30000).then(function (el) { mark(el.closest("form")); return typeInto(el, m.type).then(function () { return sleep(350); }).then(function () { return submit(el); }).then(function () {
         return until(function () { return !el.disabled; }, m.timeout || 300000, "The command " + m.type + " didn't finish");
       }); }).then(function () { return sleep(m.pause || 2400); });
     }
-    if (m.click || m.dbl || m.fill != null || m.pick || m.tick != null) {
-      var sel = m.click || m.dbl || m.pick || m.sel;
+    var sel = m.click || m.dbl || m.right || m.pick || m.drag || m.scroll || m.point || m.sel;
+    if (sel && (m.click || m.dbl || m.right || m.fill != null || m.pick || m.tick != null || m.drag || m.scroll || m.point)) {
       return waitEl({ sel: sel, "in": m["in"], text: m.text, nth: m.nth }, m.timeout || 20000).then(function (el) {
         mark(el);
-        return sleep(700).then(function () {
+        return sleep(250).then(function () {
           if (m.click && m.then) {
             var end = Date.now() + (m.timeout || 60000);
-            return new Promise(function (ok, bad) {
-              (function again() {
-                if (find({ sel: m.then, "in": m["in"] })) { ok(); return; }
-                if (Date.now() > end) { bad(new Error("Clicking " + m.click + " never showed " + m.then)); return; }
-                (find({ sel: m.click, "in": m["in"], text: m.text, nth: m.nth }) || el).click();
-                setTimeout(again, 1500);
-              })();
-            });
+            return (function again() {
+              if (find({ sel: m.then, "in": m["in"] })) return Promise.resolve();
+              if (Date.now() > end) return Promise.reject(new Error("Clicking " + m.click + " never showed " + m.then));
+              return hands().click(find({ sel: m.click, "in": m["in"], text: m.text, nth: m.nth }) || el).then(function () { return realWait(1500); }).then(again);
+            })();
           }
-          if (m.click) { el.click(); return; }
-          if (m.dbl) { el.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); return; }
-          if (m.pick) { el.value = m.value; el.dispatchEvent(new Event("change", { bubbles: true })); return; }
-          if (m.tick != null) { if (el.checked !== !!m.tick) { el.checked = !!m.tick; el.dispatchEvent(new Event("change", { bubbles: true })); } return; }
-          return typeInto(el, m.fill).then(function () { if (m.enter) submit(el); });
+          return hands().act(el, m, scope(m["in"]));
         });
       }).then(function () { return sleep(m.pause || 1300); });
     }
@@ -196,11 +186,10 @@
       return waitEl({ sel: "[data-finish]", "in": "Mission" }, 10000);
     }).then(function (b) {
       mark(b);
-      return sleep(800).then(function () { b.click(); return sleep(600); });
+      return sleep(300).then(function () { return hands().click(b); }).then(function () { return sleep(600); });
     }).then(function () {
       var yes = document.querySelector(".sm-over [data-yes]");
-      if (yes) yes.click();
-      return sleep(1500);
+      return (yes ? hands().click(yes) : Promise.resolve()).then(function () { return sleep(1500); });
     }).then(function () { return say(S.outro || ""); }).then(function () {
       mark(null);
       var st = global.AayatSim ? global.AayatSim.state() : null;

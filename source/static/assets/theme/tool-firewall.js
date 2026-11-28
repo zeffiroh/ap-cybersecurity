@@ -146,6 +146,7 @@
       F.msg(allowed + " of " + result.length + " distinct flows are allowed." + (want ? " " + (result.length - diff) + " of " + result.length + " match the recorded rules (yellow rows differ)." : ""));
       var dec = {};
       result.forEach(function (x) { dec[x.f.key] = x.d.action; });
+      if (ruleFile) K.shared("cfg", files[ruleFile], F.r("rules").value !== files[ruleFile] ? F.r("rules").value : null);
       F.ready({ rules: F.r("rules").value, decisions: dec, n: allowed, files: [ruleFile].filter(Boolean), blank: ["rules"] }, "Firewall: " + allowed + " of " + result.length + " flows allowed");
       keep();
     }

@@ -1,0 +1,89 @@
+{
+ "program": "parse",
+ "title": "Annapurna Fresh: a parser for our own log, and what it shows",
+ "level": "Beginner",
+ "org": "Annapurna Fresh, an online grocery seller in Indore, 1 orders API server (api01)",
+ "intro": "Wednesday 25 November, 09:30. The orders API writes its own log format, and the SIEM can't read it until someone writes a parser. Write one that turns every line into fields, then use the fields to find what happened overnight, and what only looks odd.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to click and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the parser check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Log parser on the bench",
+   "walk": "Press Open the Log parser at the top of this window. It opens on Annapurna's files. Read README.txt in the Evidence list below first: it shows one line of the format and says what is normal.",
+   "task": "Open the Log parser on Annapurna's files and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "first",
+   "title": "A first pattern, and the lines it misses",
+   "walk": "Set Log file to orders-api.log. In Pattern, type this on one line:  %{TIMESTAMP_ISO8601:time} %{HOSTNAME:host} %{NOTSPACE:app}\\[%{INT:pid}\\]: level=%{WORD:level} ip=%{IP:ip} user=%{USER:user} action=%{WORD:action} result=%{WORD:result} ms=%{INT:ms}  and press Parse. The message says how many lines parsed. The red note under the table shows lines that didn't match: read their action.",
+   "task": "Write a pattern for the normal line in README.txt and parse orders-api.log. Count the lines it reads, and find what the lines it misses have in common.",
+   "hint": "Each %{TYPE:name} piece matches one kind of text and names it. \\[ means a real [ bracket. Anything else in the pattern must match the line exactly, spaces included.",
+   "ask": [
+    ["How many lines does that first pattern parse?", ["29", "29 of 38"]],
+    ["Which action do the lines it misses have?", ["apply_coupon", "apply coupon", "coupon"]]
+   ]
+  },
+  {
+   "id": "stuffing",
+   "title": "One address, many accounts",
+   "walk": "Parse with a pattern that reads every line (Fix and prove below shows how, or read the table from the first pattern). In the table, find the run of login rows from 198.51.100.9 a few seconds apart, each with a different user. Count them, find the one with result ok, and read what that account did next.",
+   "task": "Find how many different accounts 198.51.100.9 tried to sign in to, the one it got into, and what it changed there.",
+   "hint": "Many accounts from one address, seconds apart, with almost all failing, is credential stuffing: passwords leaked from another site, tried here.",
+   "ask": [
+    ["How many different accounts did 198.51.100.9 try?", ["12", "twelve"]],
+    ["Which account did it get into?", ["cust_4451"]],
+    ["What did it change in that account?", ["phone", "change_phone", "the phone number", "phone number"]]
+   ]
+  },
+  {
+   "id": "coupon",
+   "title": "Guessing coupon codes",
+   "walk": "With the pattern that reads every line, find the apply_coupon rows from 203.0.113.77 at 02:04. The code column shows each guess and result shows invalid until one works. README.txt says who may use that code.",
+   "task": "Find the account guessing coupon codes, and the private code it found.",
+   "hint": "Eight tries three seconds apart, each a variation of the last, is a script, not a shopper.",
+   "ask": [
+    ["Which coupon code did it find?", ["ANNA100"]],
+    ["Which account used it?", ["cust_7790"]]
+   ]
+  },
+  {
+   "id": "admin",
+   "title": "An admin at 3 in the morning",
+   "walk": "Find the rows whose user starts with admin_. Read the time, the ip and the action of each, and compare with what README.txt says about Rohit.",
+   "task": "Find what the admin account did overnight, and from where.",
+   "hint": "An admin sign-in at the wrong hour from the wrong address, followed straight away by an export, is the shape of a stolen admin password.",
+   "ask": [
+    ["Which action did admin_rohit's account run at 03:10?", ["export_customers", "export customers"]],
+    ["From which address?", ["203.0.113.250"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Two things that look odd but are normal",
+   "walk": "Find the action=health rows: one address, user -, every 30 minutes. Then find cust_2210's rows from 203.0.113.31 at 02:41 and count the fails before the ok. Compare both with README.txt.",
+   "task": "Show that the health calls and cust_2210's failed sign-ins at 02:41 are the normal things README.txt describes.",
+   "hint": "A few failures then a success from the customer's usual address, followed by an order, is a person mistyping. Note that cust_2210 was also on the stuffing list at 01:12: tell her to change her password anyway.",
+   "ask": [
+    ["Which address makes the health calls?", ["192.0.2.5"]],
+    ["How many times did cust_2210 fail at 02:41 before getting in?", ["2", "two"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: a parser that reads every line",
+  "walk": "Set Log file to orders-api.log. Take the first pattern and, straight after %{WORD:action}, add an optional piece for the coupon code:  (?: code=%{NOTSPACE:code})?  so the middle reads  action=%{WORD:action}(?: code=%{NOTSPACE:code})? result=%{WORD:result}. Press Parse: the message should say 38 of 38 lines parsed (100%), and the table has a code column.",
+  "task": "Write one pattern that parses every line of orders-api.log into named fields, coupon lines included, and press Parse.",
+  "hint": "(?: ... )? is a regular expression group that may or may not be there. Put the space inside the group, or lines without a code will need two spaces.",
+  "done": "Every line parsed. Next in a real team: give the pattern to whoever runs the SIEM so it reads orders-api.log as fields, with alerts for many failed logins from one address, many invalid coupons from one account and any admin sign-in outside office hours or addresses; lock cust_4451 and put its phone number back; cancel the ANNA100 order and change the code; disable admin_rohit's password and check what export_customers sent out; and tell CERT-In within 6 hours if customer data left the company.",
+  "checks": [
+   {"at": "file", "eq": "orders-api.log", "why": "Set Log file to orders-api.log and parse again."},
+   {"at": "n", "eq": 38, "why": "Not every line parses yet. All 38 lines should match: the coupon lines need an optional code=... part."}
+  ]
+ }
+}

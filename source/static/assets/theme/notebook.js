@@ -1125,7 +1125,7 @@
     }
     $("nb-mine").innerHTML = '<p class="nb-empty">Loading…</p>';
     rpc("api_notebook_list").then(function (list) {
-      list = list.filter(function (n) { return n.ref !== "toolkit"; });
+      list = list.filter(function (n) { return n.ref !== "toolkit" && !/^bench-/.test(n.ref); });
       $("nb-mine").innerHTML = list.length ? '<div class="nb-cards">' + list.map(function (n) {
         var a = M.atoms[n.ref], k = /^rb-/.test(n.ref) ? "Runbook" : /^premium-/.test(n.ref) ? "Labs notebook" : a ? "Lesson " + n.ref : "Notebook";
         return '<a class="nb-card" href="?ref=' + encodeURIComponent(n.ref) + '"><span class="nb-ck">' + esc(k) + "</span>" +
@@ -1236,9 +1236,12 @@
     if (!space && (premium || ref)) loadCM();
     if (premium) premiumBoot(); else if (space) liveEditor(); else if (ref) editor(); else listPage();
     if (q.get("demo") && q.get("runbook")) {
-      var d = document.createElement("script");
-      d.src = ROOT + "assets/theme/demo.js";
-      document.body.appendChild(d);
+      ["demo-cursor.js", "demo.js"].forEach(function (f) {
+        var d = document.createElement("script");
+        d.async = false;
+        d.src = ROOT + "assets/theme/" + f;
+        document.body.appendChild(d);
+      });
     }
   }
   if (document.readyState === "complete") boot();

@@ -129,6 +129,7 @@
         state: T.parse(el.getAttribute("data-state")) || {},
         saved: pb().tools[key] || null,
         files: loadFiles,
+        net: netFile,
         remember: function (v) { pb().tools[key] = v; H.save(); }
       });
     });
@@ -142,6 +143,7 @@
         state: {},
         saved: kept[def.id] || null,
         files: loadFiles,
+        net: netFile,
         remember: function (v) { kept[def.id] = v; },
         recordLabel: "Add to notebook",
         record: function (state, text) {
@@ -321,6 +323,10 @@
     return kitReady;
   }
 
+  function netFile(name) {
+    var id = H.caseId();
+    return id && global.AayatVM && global.AayatVM.netFile ? global.AayatVM.netFile(id, name) : null;
+  }
   function loadFiles() {
     if (files) return files;
     var id = H.caseId();

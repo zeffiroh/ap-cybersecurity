@@ -4,7 +4,7 @@ import re
 
 from . import course as C
 from . import nav as N
-from . import levels, seminars
+from . import benches, levels, seminars
 from .paths import (ASSETS, CAPSTONE, CAPSTONE_SRC, LECTURES, LECTURES_SRC, SITE, STATIC_SRC, UNITS_SRC,
                     atom_dir, teacher_atom, topic_dir)
 from .util import emit, emit_bytes, rd
@@ -128,6 +128,7 @@ def toolkit():
 
 def run():
     tree(STATIC_SRC, SITE)
+    benches.publish()
     cases()
     toolkit()
     seminars.media()

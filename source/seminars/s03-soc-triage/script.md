@@ -56,9 +56,9 @@ Step five: decode the suspicious command. AL-4106 is an encoded PowerShell comma
 
 *After it runs:*
 
-It decodes to one line: Compress-Archive, path D PMS Export star, destination the pms-backup folder on nas01, with today's date in the file name. It zips the night's booking export and puts it on the backup server. It runs as svc.pmsbackup, the IT backup account, from the Task Scheduler, at 21:30 UTC every night, and the alert has fired at the same time for thirty days. Nothing in it is harmful. So it's a false positive: the rule fires on any encoded PowerShell, and this script was never what it was meant to catch. The disposition alone isn't enough, though. Write a note to IT: please rewrite the scheduled task without encoding, or give us the task, account and host so we can add a narrow exception. Otherwise this alert fires every night, and one night somebody stops reading it. Answer the question: Compress-Archive.
+It decodes to one line: Compress-Archive, path D PMS Export star, destination the pms-backup folder on nas01, with today's date in the file name. It zips the night's booking export and puts it on the backup server. It runs as svc.pmsbackup, the IT backup account, from the Task Scheduler, at 21:30 UTC every night, and the alert has fired at the same time for thirty days. Nothing in it is harmful. So it's a false positive: the rule fires on any encoded PowerShell, and this script was never what it was meant to catch. The disposition alone isn't enough, though. Write a note to IT: please rewrite the scheduled task without encoding, or give us the task, account and host so we can add a narrow exception. Otherwise this alert fires every night, and one night somebody stops reading it. Now the same alert in the EDR console. There's one detection, on pms01: PowerShell with an encoded command, started by svchost, which is the Task Scheduler, under svc.pmsbackup. Mark it a false positive, and save the response without isolating anything. pms01 runs bookings for three hotels; you don't take it off the network for a backup script. While you're there, open frontdesk-pc02. There's no process for Boarding_Pass.pdf.exe, so AL-4107 is right: the file was caught before it ran. Answer the questions: Compress-Archive, svchost.exe, and no.
 
-On screen: the step text, the Linux cell.
+On screen: the step text, the Linux cell, the edr tool with the model answer.
 
 ## 6. A YARA rule for the lure
 
@@ -123,10 +123,10 @@ That's the morning shift at Lotus Lake Hotels. You learned how the alert queue w
 4:07 3. Triage the reported emails
 6:14 4. Work the queue
 7:48 5. Decode the suspicious command
-9:19 6. A YARA rule for the lure
-11:10 7. Indicators and intel
-12:49 8. Review the AI assistant's verdicts
-14:21 9. Escalate the payment fraud
-15:39 10. Hand in
-16:15 Wrap-up
+9:55 6. A YARA rule for the lure
+11:45 7. Indicators and intel
+13:25 8. Review the AI assistant's verdicts
+14:57 9. Escalate the payment fraud
+16:15 10. Hand in
+16:51 Wrap-up
 ```

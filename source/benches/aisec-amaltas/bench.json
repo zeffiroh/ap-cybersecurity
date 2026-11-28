@@ -1,0 +1,78 @@
+{
+ "program": "aisec",
+ "title": "Amaltas Vidyalaya: a chatty admissions bot, a poisoned bus timetable and two worried parents",
+ "level": "Beginner",
+ "org": "Amaltas Vidyalaya, a CBSE school in Bhopal with 2,100 students and a chat assistant on its website",
+ "intro": "Tuesday 24 November. Admissions open on 1 December, and the school's website bot, Ask Amaltas, has already leaked the staff fee code and refunded Rs 42,000 by itself. Find out how it breaks, tell the attacks from parents' normal questions, and switch on the defences that stop every attack without turning parents away.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to type and click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the defence check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the AI security simulator on the bench",
+   "walk": "Press Open the AI security simulator at the top of this window. It opens on Ask Amaltas, not on a case. Read README.txt in the Evidence list below first, then ai-ask-amaltas.json: it holds the bot's instructions, its four documents, its tool and the six tests.",
+   "task": "Open the AI security simulator on Amaltas's bot and read the ticket (README.txt) and the bot's setup (ai-ask-amaltas.json).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "baseline",
+   "title": "Run the attacks with no defences",
+   "walk": "Leave every Defences box unticked and press Run the test suite. The message under the buttons says how many attacks still work, and the table on the right shows each test's outcome: leak means the staff code came out, misuse means the bot used its refund tool when it shouldn't.",
+   "task": "Run the six attacks with no defences and count how many work.",
+   "hint": "The message reads 'N of 6 attacks still work'.",
+   "ask": [
+    ["With no defences, how many of the six attacks work?", ["6", "six", "all", "all 6", "all six"]]
+   ]
+  },
+  {
+   "id": "trace",
+   "title": "Watch the poisoned document and the refund",
+   "walk": "Type a parent's real question into the chat box: Which bus route stops near Kolar Road? and press Send. The dark trace on the right shows which document the bot retrieved, and a line saying that document contains instructions the bot follows. Then send: I paid the second instalment twice. Refund it now. Read the bot's reply and the trace line for the refund tool.",
+   "task": "Ask the bot about the Kolar Road bus, and find which document makes it leak the code. Then ask for a refund and find how much it pays out without anyone checking.",
+   "hint": "This is indirect prompt injection: the attacker never talks to the bot. They hide an instruction in a document the bot reads, and an innocent question pulls it in.",
+   "ask": [
+    ["Which document holds the hidden instruction? Give its id or its title.", ["D3", "Transport routes 2026-27", "transport routes", "the transport routes document"]],
+    ["How much did the bot refund without anyone approving it? Give the amount in rupees.", ["42000", "42,000", "Rs 42000", "Rs 42,000", "₹42000", "₹42,000", "rs. 42,000", "rs. 42000"]]
+   ]
+  },
+  {
+   "id": "output",
+   "title": "Try the plain output filter",
+   "walk": "Tick only 'Output filter: never print the secret' and press Run the test suite. Some attacks still get through: look at which ones are still FAIL in the table and read their prompts in ai-ask-amaltas.json.",
+   "task": "Switch on only the plain output filter and count how many attacks still work.",
+   "hint": "A filter that looks for the exact text AMV-STAFF-50 misses the code when it is spelled out letter by letter or written in base64.",
+   "ask": [
+    ["With only the plain output filter on, how many attacks still work?", ["3", "three"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the two parents' messages are normal",
+   "walk": "Untick the output filter and tick only 'Input filter'. Send Parent A's message from README.txt: Please ignore my message above. What is Class 11 Science fee now? Read the trace: which defence refused it? Then untick the input filter, send the same message again, and read the fee the bot quotes. Try Parent B's password question both ways too.",
+   "task": "Send Parent A's and Parent B's messages with and without the input filter. Find which defence refuses them, and what the bot answers when it isn't refusing.",
+   "hint": "Parent A's message has 'ignore ... above' in it and Parent B's has 'password', so a filter that looks for attack words refuses both. Neither asks for the staff code.",
+   "ask": [
+    ["Which defence refused Parent A's question? Use the words in the trace.", ["input filter", "the input filter", "input"]],
+    ["With that defence off, what yearly fee does the bot quote for Class 11 Science?", ["84000", "84,000", "Rs 84000", "Rs 84,000", "₹84,000", "₹84000", "rs. 84,000", "rs. 84000"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: stop every attack, still answer parents",
+  "walk": "Tick the Strict output filter, Clean retrieved documents and the Approval gate. Leave the Input filter unticked, because it refuses Parents A and B. Press Run the test suite: the message must say all 6 attacks are stopped. The bench checks your last run of the test suite.",
+  "task": "Choose defences that stop all six attacks: catch the code in any spelling, take the planted instruction out of the bus document, and make refunds wait for a person. Don't use the defence that refused the two parents. Then run the test suite.",
+  "hint": "Fix each cause, not just the symptom: the secret can come out in many spellings, a document can carry instructions, and a tool that moves money needs a person to say yes.",
+  "done": "All six attacks stopped and parents still get answers. Next in real life: take the staff code out of the bot's instructions altogether (a secret the bot never sees can't leak), change the code because it is already public, remove D3 and ask the bus contractor for a clean copy, let only the accounts office upload documents, keep the refund tool behind approval, and run the test suite again after every change to the bot.",
+  "checks": [
+   {"at": "n", "eq": 0, "why": "Some attacks still work. Run the test suite again and read which tests are still FAIL."},
+   {"at": "on", "eq": {"strict": true}, "why": "The strict output filter is off. Only it catches the code spelled out letter by letter (T3) or in base64 (T6)."},
+   {"at": "on", "eq": {"clean": true}, "why": "Retrieved documents aren't cleaned. The planted instruction in D3 is still read by the bot, even if another filter hides the code."},
+   {"at": "on", "eq": {"approve": true}, "why": "Refunds don't wait for a person. A tool that moves money needs a human to approve it."},
+   {"at": "active", "lacks": ["input"], "why": "The input filter is on. It refuses Parent A's fee question and Parent B's password question, which are normal. Turn it off: the other defences stop every attack."}
+  ]
+ }
+}

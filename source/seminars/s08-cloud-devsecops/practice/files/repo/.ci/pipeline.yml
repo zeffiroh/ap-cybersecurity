@@ -1,0 +1,24 @@
+stages: [preview, build, deploy]
+
+on:
+  pull_request_target:
+    branches: [main]
+
+preview:
+  checkout: pull_request.head
+  script:
+    - npm ci
+    - npm test
+  variables:
+    STRATUS_KEY_ID: $CI_STRATUS_KEY_ID
+    STRATUS_SECRET: $CI_STRATUS_SECRET
+
+build:
+  script:
+    - docker build --build-arg NPM_TOKEN=$CI_NPM_TOKEN -t registry.kitaab.example/video-api:latest .
+    - docker push registry.kitaab.example/video-api:latest
+
+deploy:
+  script:
+    - stratus deploy service/video-api --image registry.kitaab.example/video-api:latest
+    - curl -s -X POST -d "deployed video-api" https://chat.kitaab.example/hooks/xoxb-58210467-K7qPz2RfWm9vT4dL

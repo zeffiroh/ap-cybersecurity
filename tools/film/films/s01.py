@@ -23,6 +23,28 @@ Not known yet: what a.bin does; whether the vendor password is used elsewhere; w
 Disposition: TRUE POSITIVE. Escalated. Next: isolate appt01, reset vendor and frontdesk passwords.
 """
 
+def sections(text):
+    out, cur, prev = [], "", ""
+    for line in text.splitlines(keepends=True):
+        top = line.strip() and not line.startswith(" ")
+        if cur and top and (not prev.strip() or prev.startswith(" ")):
+            out.append(cur)
+            cur = ""
+        cur += line
+        prev = line
+    out.append(cur)
+    return out
+
+
+def talk_and_type(text, lines, cps=60):
+    parts = sections(text)
+    assert len(parts) == len(lines), (len(parts), len(lines))
+    out = []
+    for line, part in zip(lines, parts):
+        out += [after(line), write(part, cps=cps)]
+    return out
+
+
 scenes = [
  chapter("Opening"),
  files_window(),
@@ -85,15 +107,16 @@ scenes = [
 
  chapter("6. Network sensor, who talked to whom"),
  say("Step six: Zeek is a network sensor that writes one line per connection: who opened it, to which address and port, which service, how long it lasted and how many bytes went each way. It's the fastest way to see a whole night at once. The fields are separated by tabs, so awk uses a tab as the separator."),
- cmd("grep -v '^#' zeek/conn.log | awk -F'\\t' '{print $3, \"->\", $5\":\"$6, $8}' | sort | uniq -c | sort -rn", 3),
- after("Ten SSH connections from the attacker. Ten from appt01 to 10.30.2.33 on port 445, which is Windows file sharing, with NTLM sign-in. And the downloads and beacons to 203.0.113.77. An appointments server has no business opening a reception PC's files. Only those ten:"),
- cmd("grep -v '^#' zeek/conn.log | awk -F'\\t' '$5==\"10.30.2.33\" {print $1, $3, $6, $12, $11}'", 3),
- after("Nine short connections that end in a reset: failed attempts. Then one that completes, carrying more than five megabytes."),
+ cmd("grep -v '^#' zeek/conn.log | awk -F'\\t' '{print $3, \"->\", $5\":\"$6, $8}' | sort | uniq -c | sort -rn", 3, cps=34),
+ after("Ten SSH connections from the attacker. Ten from appt01 to 10.30.2.33 on port 445, which is Windows file sharing, with NTLM sign-in. And the downloads and beacons to 203.0.113.77. An appointments server has no business opening a reception PC's files. So now we print only those ten, with the connection state and the bytes."),
+ cmd("grep -v '^#' zeek/conn.log | awk -F'\\t' '$5==\"10.30.2.33\" {print $1, $3, $6, $12, $11}'", 3, cps=34),
+ after("Nine short connections, five seconds apart, that end in a reset, R S T O: failed attempts. Then one that completes normally, S F, carrying more than five megabytes."),
  clear,
 
  chapter("7. Windows, the hop to reception"),
  say("Step seven: the reception PC saw those connections as logons, and Windows writes every logon to its Security log. Four event IDs tell the story. 4625 is a failed logon, 4624 a successful one, and logon type 3 means over the network. 5140 is a share being opened, and 5145 is a file in it being read. jq filters the log to the attacker's address."),
- cmd("jq -r 'select(.Data.IpAddress==\"10.30.1.20\") | [.TimeCreated[11:19], .EventID, .Data.TargetUserName // \"\", .Data.LogonType // \"\", .Data.ShareName // \"\", .Data.RelativeTargetName // \"\"] | @tsv' eventlogs/Security.jsonl", 3.5),
+ cmd("jq -r 'select(.Data.IpAddress==\"10.30.1.20\") | [.TimeCreated[11:19], .EventID, .Data.TargetUserName // \"\", .Data.LogonType // \"\", .Data.ShareName // \"\", .Data.RelativeTargetName // \"\"] | @tsv' eventlogs/Security.jsonl", 3, cps=45),
+ after("The columns are the time, the event ID, the account, the logon type, the share and the file."),
  after("Nine failures for frontdesk, then a successful network logon at 01:34:02, the Scans share opened, and six patient files read, one every nine seconds: scans, a referral and a lab report. That's personal health data leaving the clinic."),
  clear,
 
@@ -101,15 +124,21 @@ scenes = [
  say("Step eight: a sensor rule for next time. Finding an attack once is good. Making sure the next one raises an alert by itself is better. Suricata is a free, open-source intrusion detection system. Rule one alerts when a server fetches something with Wget or curl. Rule two alerts on TLS to the beacon's server name."),
  cmd("cat ~/ids/local.rules", 3),
  say("Now we run Suricata on the capture with only these two rules, and read its alert log."),
- cmd(SURICATA, 8),
- cmd("sed 's/^[^ ]* *//' /tmp/ids/fast.log | cut -c1-150", 3),
+ cmd(SURICATA, 3, cps=45),
+ after("Suricata reads all eighty-seven packets in the capture and checks each one against our two rules. It writes any alerts to a file called fast.log."),
+ cmd("sed 's/^[^ ]* *//' /tmp/ids/fast.log | cut -c1-150", 3, cps=30),
  after("Five alerts: both downloads and all three beacons. And nothing on the portal, the backup or the database. Each rule has a weakness worth writing down. A new server name beats rule two, so the timing is the more lasting sign. And an attacker can change the User-Agent, but a server that rarely needs Wget or curl makes rule one worth keeping."),
  clear,
 
  chapter("9. Write the triage note"),
  say("Step nine: write it up. A host triage note for appt01 says what was checked, with the exact commands, so anyone can repeat it, and keeps facts apart from what we don't know yet. The network finding for 01:00 to 02:00 follows the same shape."),
  edit("triage-appt01.txt"),
- write(TRIAGE, cps=40),
+ *talk_and_type(TRIAGE, [
+  "The top says the host, the date and the time zone, and what started the work: the IDS alert at 01:20:11.",
+  "Then what we checked, as commands, so anyone can repeat them.",
+  "The facts, in time order, each with its source in brackets.",
+  "What we don't know yet, and the disposition: a true positive, escalated, with the next steps.",
+ ]),
  save_note(),
  close("note"),
  clear,

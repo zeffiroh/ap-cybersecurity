@@ -1,0 +1,85 @@
+{
+ "program": "edr",
+ "title": "Marigold Dental: a macro, a stolen password and two decoys",
+ "level": "Beginner",
+ "free": true,
+ "org": "Marigold Dental, three clinics in Pune, 4 Windows computers on an EDR agent",
+ "intro": "Monday 23 November, 10:20. Anita in accounts opened an invoice and Word flashed and closed; the front-desk PC is running hot. The EDR console has 12 detections across four computers. Some are an attack, some are the clinic's own IT jobs. Find out which is which, then contain the attack without taking the clinic offline.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the response check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the EDR console on the bench",
+   "walk": "Press Open the EDR console at the top of this window. It opens on Marigold's own evidence, not on a case. Read README.txt in the Evidence list below first: it says which jobs are normal.",
+   "task": "Open the EDR console on Marigold's evidence and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "read",
+   "title": "Read the detections, worst first",
+   "walk": "In the EDR console, stay on the Detections tab. The list is sorted worst first. Count the rows with Severity set to All. Then find the Critical row whose 'What it saw' reads the memory of lsass: its Host column is the answer.",
+   "task": "Count the detections, and find the computer where something read the memory of lsass.",
+   "hint": "Severity: All shows every row. lsass is where Windows keeps sign-in secrets; reading its memory is how attackers steal passwords.",
+   "ask": [
+    ["How many detections does the console show?", ["12", "twelve"]],
+    ["On which computer did something read the memory of lsass?", ["recep-pc01"]]
+   ]
+  },
+  {
+   "id": "chain",
+   "title": "Follow the attack on acct-pc03",
+   "walk": "Click the High detection for powershell.exe on acct-pc03. The Hosts tab opens with the process tree: OUTLOOK.EXE started WINWORD.EXE, which started powershell.exe. Click powershell.exe: the card shows the file it wrote. Then click schtasks.exe under updater.exe and read the /tn part of its command line.",
+   "task": "Work out which program started the hidden PowerShell, what PowerShell downloaded, and what keeps it coming back.",
+   "hint": "Each process card shows its parent, its command line and, from Sysmon, the files it wrote. A scheduled task's name follows /tn.",
+   "ask": [
+    ["Which program started the hidden PowerShell?", ["winword.exe", "winword", "word", "microsoft word"]],
+    ["What file did PowerShell write and then run? Give the full path.", ["C:\\Users\\Public\\updater.exe"]],
+    ["What is the name of the scheduled task that starts it again at every sign-in?", ["OfficeUpdate"]]
+   ]
+  },
+  {
+   "id": "spread",
+   "title": "See how it reached the front desk",
+   "walk": "Still on acct-pc03, click cmd.exe under updater.exe. Its command line maps recep-pc01's C$ share with /user: followed by an account name. Then open recep-pc01 on the Hosts tab: services.exe started svchost.exe from C:\\ProgramData\\Intel, and that started rundll32.exe. The number after MiniDump is the process ID it dumped; check it against lsass.exe in the tree.",
+   "task": "Find whose password the attacker used to reach recep-pc01, and which process it dumped there.",
+   "hint": "net use \\\\HOST\\C$ /user:ACCOUNT maps another computer's disk. A real svchost.exe lives in C:\\Windows\\System32.",
+   "ask": [
+    ["Which account did the attacker use to map recep-pc01's C$ share?", ["it.admin", "marigold\\it.admin"]],
+    ["What is the process ID of the lsass.exe that was dumped on recep-pc01?", ["704"]]
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the decoys are the clinic's own jobs",
+   "walk": "Open fs01 on the Hosts tab. The three Critical vssadmin rows come from vbagent.exe, the backup program in C:\\Program Files\\VaultBackup. Look at the account, the time on each night, and /oldest in the command line, then compare with README.txt. Do the same for the Medium pwsh.exe rows on every PC at 09:00: read the -File part.",
+   "task": "Show that the shadow-copy deletions on fs01 and the 09:00 PowerShell on every PC are the jobs the IT run book describes.",
+   "hint": "Ransomware deletes every shadow copy (/all), from a user's program, at odd times. A job that runs from its installed folder at the same minute every day under a service account is usually the job the run book lists. Check it against the run book anyway.",
+   "ask": [
+    ["Which account runs the shadow-copy deletion on fs01?", ["svc.backup", "marigold\\svc.backup"]],
+    ["Which script does the 09:00 PowerShell run on every PC?", ["inventory.ps1", "C:\\Program Files\\MarigoldIT\\agent\\inventory.ps1"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: contain the attack, keep the clinic open",
+  "walk": "In the EDR console: give every detection a verdict (True positive for the attack, False positive for the backup and inventory jobs). Isolate acct-pc03 and recep-pc01 from the Hosts tab. On acct-pc03 click powershell.exe and use Kill it and its children, then click updater.exe and Quarantine file. On recep-pc01 click the fake svchost.exe, Kill it and its children, and Quarantine file. Leave fs01 and doc-lt02 online, and don't touch lsass or the IT jobs. Then press Save my response.",
+  "task": "Give all 12 detections a verdict, isolate only the infected PCs, stop the attacker's programs, quarantine the two files the attacker dropped, keep fs01 and doc-lt02 online, then Save my response in the EDR console.",
+  "hint": "Isolating fs01 would stop every clinic seeing appointments and X-rays, and nothing on it is the attack. Killing lsass.exe restarts Windows. Quarantine only the attacker's files, never a Windows system file.",
+  "done": "Contained. Both infected PCs are isolated, the attacker's programs are stopped and their files quarantined, and the clinic is still open. Next in a real SOC: reset it.admin's password everywhere (the attacker has it, and dumped lsass on recep-pc01, so treat every password used there as stolen), block sync.lampcdn.example and cdn.sunrise-dentalsupply.example, delete the OfficeUpdate task, and tell Anita the email was a phish.",
+  "checks": [
+   {"at": "isolate", "has": ["acct-pc03", "recep-pc01"], "why": "Both PCs with the attacker's programs must be isolated: acct-pc03 and recep-pc01."},
+   {"at": "isolate", "lacks": ["fs01", "doc-lt02"], "why": "fs01 or doc-lt02 is isolated. Nothing on them is the attack, and isolating fs01 closes the clinic's appointments and X-rays."},
+   {"at": "kill", "has": ["acct-pc03|3840", "recep-pc01|6120"], "why": "The attacker's programs are still running: updater.exe on acct-pc03 and the fake svchost.exe on recep-pc01."},
+   {"at": "kill", "only": ["acct-pc03|3588", "acct-pc03|3712", "acct-pc03|3840", "acct-pc03|3901", "acct-pc03|3955", "recep-pc01|6120", "recep-pc01|6188"], "why": "You killed a process that isn't part of the attack, like lsass, services.exe, the backup or the IT agent. Restore it: open the Response log to see which."},
+   {"at": "quarantine", "has": ["acct-pc03|C:\\Users\\Public\\updater.exe", "recep-pc01|C:\\ProgramData\\Intel\\svchost.exe"], "why": "The attacker's two files are still on disk: C:\\Users\\Public\\updater.exe on acct-pc03 and C:\\ProgramData\\Intel\\svchost.exe on recep-pc01."},
+   {"at": "quarantine", "only": ["acct-pc03|C:\\Users\\Public\\updater.exe", "recep-pc01|C:\\ProgramData\\Intel\\svchost.exe"], "why": "A file that isn't the attacker's is quarantined (a Windows or Program Files file). Restore it."},
+   {"at": "verdicts", "eq": {"acct-pc03|3712": "tp", "acct-pc03|3840": "tp", "acct-pc03|3901": "tp", "acct-pc03|3955": "tp", "recep-pc01|6120": "tp", "recep-pc01|6188": "tp"}, "why": "Some of the attack's detections aren't marked True positive (the PowerShell, updater.exe, schtasks.exe and cmd.exe on acct-pc03; the fake svchost.exe and rundll32.exe on recep-pc01)."},
+   {"at": "verdicts", "eq": {"fs01|8812": "fp", "fs01|9140": "fp", "fs01|9476": "fp", "recep-pc01|4410": "fp", "acct-pc03|5120": "fp", "doc-lt02|4022": "fp"}, "why": "The backup's vssadmin runs on fs01 and the 09:00 inventory pwsh.exe on each PC are the clinic's own jobs: mark them False positive."}
+  ]
+ }
+}

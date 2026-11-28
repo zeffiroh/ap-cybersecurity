@@ -22,7 +22,7 @@ auth.log records every SSH login, good or bad. The plan has three parts. First, 
 
 *After it runs:*
 
-Fifty failed passwords in total. And the ranking shows one address, 198.51.100.23, made forty-six of them. One address, dozens of guesses in a short time: that's a brute force. The last list shows the user names it tried: root, and names that don't exist here, like admin, test, ubnt, postgres and oracle, marked invalid user. And one name that does exist, vendor, tried sixteen times. Attackers try lists of usual names, and they only need one real account with a weak password. Answer the three questions: fifty failures, 198.51.100.23, and forty-six attempts.
+Fifty failed passwords in total. And the ranking shows one address, 198.51.100.23, made forty-six of them. One address, dozens of guesses in a short time: that's a brute force. The last list shows the user names it tried: root, and names that don't exist here, like admin, test, ubnt, postgres and oracle, marked invalid user. And one name that does exist, vendor, tried sixteen times. Attackers try lists of usual names, and they only need one real account with a weak password. So the three answers are fifty failures, 198.51.100.23, and forty-six attempts.
 
 On screen: the step text, the Linux cell.
 
@@ -32,7 +32,7 @@ A brute force only matters if it worked. So now find the Accepted line. Then rea
 
 *After it runs:*
 
-Two Accepted lines. One is deploy, logging in with a key from the IT admin PC, as it does every night. That's normal. The other is the account vendor, from 198.51.100.23, with a password, at 01:19:44. That's our attacker. The sudo lines show vendor using wget to download a script into /tmp, then running it as root. Read recovered m.sh: it uses curl to download a program and saves it as /usr/local/bin/.sysmon-agent, with a dot at the start so a normal listing hides it, and adds a cron line that runs it every ten minutes. The crontab confirms it: the backup job is old and normal, the .sysmon-agent line is new. The process list shows .sysmon-agent running since 01:21. That's persistence: even if you reset the password, the program keeps coming back. And look at the last sudo line: smbclient, connecting to a file share called Scans on another machine. The attacker was already looking further into the network. Answer the questions: vendor, the path /usr/local/bin/.sysmon-agent, and 01:19:44.
+Two Accepted lines. One is deploy, logging in with a key from the IT admin PC, at 00:40, just as it should. That's normal. The other is the account vendor, from 198.51.100.23, with a password, at 01:19:44. That's our attacker. The sudo lines show vendor using wget to download a script into the tmp folder, then running it as root. Now read the recovered script, m.sh. It uses curl to download a program, and saves it in a system folder as .sysmon-agent. The dot at the start hides it from a normal listing. Then it adds a cron line that runs it every ten minutes. The crontab confirms it: the backup job is old and normal, the .sysmon-agent line is new. The process list shows .sysmon-agent running since 01:21. That's persistence: even if you reset the password, the program keeps coming back. And look at the last sudo line: smbclient, connecting to a file share called Scans on another machine. The attacker was already looking further into the network. So the answers are vendor, the full path of that program, which the cell prints, and 01:19:44.
 
 On screen: the step text, the Linux cell.
 
@@ -52,7 +52,7 @@ To recap. Count the failures, rank them by address, then find the success. After
 0:00 Opening
 0:28 1. The setting
 0:50 2. Linux: who was knocking
-2:00 3. Linux: the login and what came next
-3:39 4. Where next
-4:09 Wrap-up
+2:01 3. Linux: the login and what came next
+3:47 4. Where next
+4:17 Wrap-up
 ```
