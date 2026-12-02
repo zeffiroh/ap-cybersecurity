@@ -64,7 +64,7 @@
         (res.miss.length ? '<p class="tpa-miss"><b>' + res.miss.length + " lines didn't match</b>, for example line " + res.miss[0].line + ":</p><pre class=\"tpa-miss\"></pre>" : "");
       if (res.miss.length) F.r("out").querySelector("pre").textContent = res.miss.slice(0, 5).map(function (m) { return m.text; }).join("\n");
       F.msg(res.rows.length + " of " + total + " lines parsed (" + pct + "%) into " + res.fields.length + " fields." + F.compare(res.rows.length, "pattern"));
-      F.ready({ file: name, pat: F.r("pat").value, n: res.rows.length, blank: ["pat"] }, "Log parser: " + res.rows.length + " of " + total + " lines of " + K.base(name) + " parsed");
+      F.ready({ file: name, pat: F.r("pat").value, n: res.rows.length, fields: res.fields, miss: res.miss.length, blank: ["pat"] }, "Log parser: " + res.rows.length + " of " + total + " lines of " + K.base(name) + " parsed");
     });
     F.r("dl").addEventListener("click", function () {
       if (!res) return;
@@ -74,7 +74,7 @@
     F.note("Loading…");
     F.files().then(function (fs) {
       files = K.textFiles(fs, function (n) { return /\.(log|txt)$/i.test(n); });
-      var names = Object.keys(files).sort();
+      var names = Object.keys(files).sort(function (a, b) { return (/\.txt$/i.test(a) ? 1 : 0) - (/\.txt$/i.test(b) ? 1 : 0) || (a < b ? -1 : a > b ? 1 : 0); });
       F.r("file").innerHTML = names.map(function (n) { return '<option value="' + K.esc(n) + '">' + K.esc(n) + "</option>"; }).join("");
       var want = init.file && files[init.file] ? init.file : F.st.file && files[F.st.file] ? F.st.file : names[0];
       if (want) F.r("file").value = want;

@@ -1,0 +1,189 @@
+{
+ "program": "soar",
+ "title": "Tapovan Polytechnic: a playbook for exam week, a buzzing phone and two decoys",
+ "level": "Beginner",
+ "org": "Tapovan Polytechnic, Nashik, a diploma engineering college with 1,600 students, 600 computers and two people in IT",
+ "intro": "Tuesday 24 November. The winter exams start on 7 December and nobody will be watching the alert queue all day. Prakash wants a SOAR playbook that does the safe first steps by itself: block what intel knows is bad, isolate the infected PC, shut out an attacker who got into an account, and close printer noise. It must not touch the college's own scanner or the library's scanning PC.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to click and type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the playbook check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the SOAR playbook on the bench",
+   "walk": "Press Open the SOAR playbook at the top of this window. It opens on Tapovan's alert queue, not on a case. Read README.txt in the Evidence list below first: it says what the playbook may and may not do.",
+   "task": "Open the SOAR playbook on Tapovan's evidence and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "example",
+   "title": "Run the example playbook",
+   "walk": "The playbook box starts with the example playbook (if it doesn't, press Example playbook). Check that Alert queue says alerts-week48.json and press Run on the queue. Read the message under the buttons: how many automatic actions, and which host was isolated. The log below lists every alert and what was done to it.",
+   "task": "Run the example playbook on Tuesday's queue. Count its automatic actions and find the host it isolates.",
+   "hint": "Each 'when' line starts a block for some alerts; each indented line under it is an action, or 'if CONDITION then ACTION'.",
+   "ask": [
+    {
+     "q": "How many automatic actions does the example playbook take?",
+     "h": [
+      "c463967e5708cab7f980855e14042ddbcfd1c3556d520ad4dacdfb4a115c67a5",
+      "e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb"
+     ]
+    },
+    {
+     "q": "Which host does it isolate?",
+     "h": [
+      "2a37c10ca0a332a81dcb01b92dc0d727b9a3966249bf9faffc8a98e6e2bf443f"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gap",
+   "title": "Find what the example misses",
+   "walk": "In the log, read A-06, the MFA push flood. The playbook blocks the attacker's address, opens a ticket and pages someone, but the account the attacker signed in to stays open. Open alerts-week48.json in the Evidence list below and read A-06's user: that is the account.",
+   "task": "One high alert shows an attacker already signed in to a college account, and the example playbook leaves that account open. Which account?",
+   "hint": "Blocking one address doesn't log an attacker out: they can come back from another. 'MFA fatigue' is when an attacker sends sign-in approvals until the owner presses Approve.",
+   "ask": [
+    {
+     "q": "Which alert ID is the MFA push flood?",
+     "h": [
+      "8b3634448b31804a514fc0aca17ac6f313a7e2bc76c2b46cbced120154a62716",
+      "9a6961fb374e2efcc4879866d5eefa7d42827a75f9d962d44875f0f26000ff75",
+      "9f7df27c33a50fc3027ecd85161b7ecb2325726370944f5e1163a52542a0cef3"
+     ]
+    },
+    {
+     "q": "Which account did the attacker get into?",
+     "h": [
+      "4bd567255edace6d08efe729ac51a879f914ed02f6699e6c3421eabc38303df3"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Check the two decoys",
+   "walk": "In the log, read the enrich line of A-01 (the port scan) and A-05 (the files renamed): after the arrow is what intel says about the address. Compare both with README.txt. Then read A-05's host.",
+   "task": "Two high alerts come from the college's own machines. Find what intel says about A-01's address, and which host A-05 is on.",
+   "hint": "Enrich looks every address and domain in the alert up in intel.json. Benign means intel knows it and it is ours.",
+   "ask": [
+    {
+     "q": "What does enrich say about 10.30.0.9?",
+     "h": [
+      "56aea2f152b148a0886d27ff6b06f39b091c4f02ccb75c1aeef470e2d6c8e9c3"
+     ]
+    },
+    {
+     "q": "Which host is A-05, the files renamed alert, on?",
+     "h": [
+      "b822eff1c77bfbc87974725cce153e60c501e7500b5b003dad246f4675c7378b"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: a playbook safe to leave running",
+  "walk": "Start from the example playbook. In the 'when severity >= high' block, add the line: if rule contains \"mfa push\" then disable (indented like the others). You may delete 'notify' so nobody is paged for the scanner. Don't add anything that blocks or isolates without a test: no 'if rule contains \"renamed\" then isolate', and no plain 'block' under the high block. Press Run on the queue. The bench checks your last run.",
+  "task": "Change the playbook so that, on Tuesday's queue, it blocks only what intel says is malicious, isolates only accounts-pc02, disables only the account the attacker got into, closes only the printer alerts, and leaves the scanner and the library PC alone. Run it on the queue.",
+  "hint": "Every block, isolate and disable needs a reason in the alert: intel says malicious, or the rule names the attack. A rule name like 'files renamed' fits ransomware and the library's script alike.",
+  "done": "Safe to leave running. Next in real life: reset hod.civil's password, sign him out everywhere and move him to number matching or a security key so a buzzing phone can't be approved by mistake, re-image accounts-pc02 and check which other PCs talked to 203.0.113.140, tell the staff about the fake results page, and add the scanner's and lib-scan01's jobs to the SIEM's allow list with their change tickets.",
+  "checks": [
+   {
+    "at": "file",
+    "eq": "alerts-week48.json",
+    "why": "The last run wasn't on Tuesday's queue, alerts-week48.json."
+   },
+   {
+    "at": [
+     "did",
+     "isolate"
+    ],
+    "has": [
+     "accounts-pc02"
+    ],
+    "why": "accounts-pc02 isn't isolated. It is running the attacker's program."
+   },
+   {
+    "at": [
+     "did",
+     "isolate"
+    ],
+    "only": [
+     "accounts-pc02"
+    ],
+    "why": "The playbook isolates another computer. lib-scan01's renamed files are the library's own script: isolating it stops the project."
+   },
+   {
+    "at": [
+     "did",
+     "disable"
+    ],
+    "has": [
+     "hod.civil"
+    ],
+    "why": "hod.civil is still open. The attacker approved in through MFA fatigue: disable the account."
+   },
+   {
+    "at": [
+     "did",
+     "disable"
+    ],
+    "only": [
+     "hod.civil"
+    ],
+    "why": "The playbook disables an account the attacker never got into."
+   },
+   {
+    "at": [
+     "did",
+     "block"
+    ],
+    "has": [
+     "tapovan-results.example",
+     "free-notes-pdf.example",
+     "203.0.113.140"
+    ],
+    "why": "Not everything intel calls malicious is blocked: the two phishing domains and the command server 203.0.113.140."
+   },
+   {
+    "at": [
+     "did",
+     "block"
+    ],
+    "lacks": [
+     "10.30.0.9",
+     "10.30.4.5"
+    ],
+    "why": "The playbook blocks one of the college's own machines (the scanner 10.30.0.9 or lib-scan01 10.30.4.5). Block only what intel says is malicious."
+   },
+   {
+    "at": [
+     "did",
+     "close"
+    ],
+    "lacks": [
+     "A-01",
+     "A-02",
+     "A-03",
+     "A-04",
+     "A-05",
+     "A-06"
+    ],
+    "why": "The playbook closes a medium, high or critical alert by itself. Only the low printer alerts may be closed as noise."
+   }
+  ]
+ },
+ "id": "soar-tapovan",
+ "files": [
+  "README.txt",
+  "alerts-week48.json",
+  "intel.json"
+ ]
+}

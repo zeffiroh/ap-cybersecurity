@@ -1,0 +1,168 @@
+{
+ "program": "memory",
+ "title": "Champak Foods: a remittance advice, a quiet notepad and a busy backup agent",
+ "level": "Beginner",
+ "org": "Champak Foods, a spice exporter in Kochi, 120 staff, one accounts PC's memory image",
+ "intro": "Tuesday 24 November. The proxy caught an accounts PC talking to an address on the threat feed. IT kept the PC running and took a memory image first, which is exactly right. Find the process behind the connection, how it started and what is hiding in its memory. One other process looks just as odd and is not.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to type or click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the findings check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Memory forensics on the bench",
+   "walk": "Press Open Memory forensics at the top of this window. It opens on acc-pc03's memory image. Read README.txt in the Evidence list first: it says what normally runs on this PC.",
+   "task": "Open Memory forensics on the memory image and read IT's ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "info",
+   "title": "Know the image before you hunt",
+   "walk": "In the Console type windows.info and press Enter. SystemTime is the moment the image was taken, in UTC.",
+   "task": "Find when the memory image was taken, in UTC.",
+   "hint": "windows.info always comes first: it proves the tool read the image and tells you the time on the machine at capture.",
+   "ask": [
+    {
+     "q": "When was the memory image taken, in UTC? (date and time to the minute)",
+     "h": [
+      "076fd8ddab8d8999021cd8db6713285fa18a643ba4b0ac20cc8f8ac2af21e1c2",
+      "4fa313eda98d5b6e2a3b4e63d4ca9adb704eee53bbad38bff6b241c7665762dd",
+      "bfe38c64db7e7e980943e2b38602830a0f6dd686ed45217371a74cf91f31475f",
+      "c5ce999f9e7891958a4ad895bb5d3d0f20f11dba9b4c4a4cb0d9898974d42011"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tree",
+   "title": "Read the process tree",
+   "walk": "Type windows.pstree. Outlook (4012) is under explorer. Under Outlook was wscript.exe, which has exited, so the tree shows notepad.exe 4402 with a parent that is no longer listed. Type windows.psscan to find the exited parent, then windows.cmdline --pid 4388 to see what it ran.",
+   "task": "Find notepad.exe's parent and the file that parent ran.",
+   "hint": "Notepad has no reason to be started by a script host. A process whose parent has gone is a reason to run psscan, which also finds exited processes.",
+   "ask": [
+    {
+     "q": "Which program started notepad.exe 4402? (name)",
+     "h": [
+      "b79856260b3cc9b3e958c83a55bae1e46e31d232125b925c581022786a7bc042",
+      "d7d5da6e68ec38fef2769347ca16ca02e70cffcff3efdfdace89631a309f839f"
+     ]
+    },
+    {
+     "q": "Which file did it run? (file name)",
+     "h": [
+      "06e414395ec97efd0aa4f3dfb34aa38ad5f5ef712c5020540945c91d707cf048",
+      "eaa18771c7506c3f01cc3ad057d0d33c0ebb59ab691191f9121f60e1dfbd871f"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "net",
+   "title": "Find the process behind the connection",
+   "walk": "Type windows.netscan, or open the Network tab. Three connections are open. Click each foreign address: the intel says which addresses are known.",
+   "task": "Find which process talks to the address on the threat feed, and to which port.",
+   "hint": "The backup agent's server and the mail service are on the asset list in intel.json. The third address is on the feed.",
+   "ask": [
+    {
+     "q": "Which PID talks to 198.51.100.77?",
+     "h": [
+      "26d1c63c2861b182cf59b189c0e430c74606e8626f0f742ec6230c332871603b"
+     ]
+    },
+    {
+     "q": "On which port?",
+     "h": [
+      "6d05621ab7cb7b4fb796ca2ffbe1a141e0d4319d3deb6a05322b9de85d69b923"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "malfind",
+   "title": "Tell injected code from a program's own code",
+   "walk": "Type windows.malfind. Two regions are PAGE_EXECUTE_READWRITE. Look at the Hexdump column: one starts 4d 5a (MZ, the start of a Windows program), the other doesn't. Then type windows.dlllist --pid 2210: BackupAgent.exe loads its own csjit.dll, a just-in-time compiler, from Program Files.",
+   "task": "Decide which RWX region is injected code and which is a program's honest just-in-time code.",
+   "hint": "An MZ header in private memory that no file on disk backs is a program copied in by hand. RWX memory alone isn't proof: script engines, backup agents and browsers make it all the time.",
+   "ask": [
+    {
+     "q": "Which process holds the injected program? (PID)",
+     "h": [
+      "26d1c63c2861b182cf59b189c0e430c74606e8626f0f742ec6230c332871603b"
+     ]
+    },
+    {
+     "q": "Is the RWX region in BackupAgent.exe malicious? (yes or no)",
+     "h": [
+      "9390298f3fb0c5b160498935d79cb139aef28e1c47358b4bbba61862b9c26e59"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dump",
+   "title": "Dump it and check the hash",
+   "walk": "Type windows.malfind --pid 4402 --dump. The console prints the region's SHA-256 and its strings, and looks the hash up in intel.json.",
+   "task": "Dump the injected region, read its hash, and find what the threat feed says about it.",
+   "hint": "The strings show the mutex and the domain it calls. The hash goes to Indicators and the Malware sandbox; the mutex can be swept for across every PC.",
+   "ask": [
+    {
+     "q": "What ATT&CK technique does the feed give for this hash?",
+     "h": [
+      "9299aa2ac4b73f97c41a1fe576af2c00f3d508754fe4fbc588ce71b4c73e40c0",
+      "f91a305e1ed59f46fd4e3bf3e12b815f075569a9acbddaf8cb854258ab506228"
+     ]
+    },
+    {
+     "q": "Which mutex does the injected code use?",
+     "h": [
+      "29c0c8cef6d8202754318a2bf097a67aabd87ad9b89ce616f488750f74115d9b",
+      "c5023d430e112730a3283dda295c9809538f01406ab94b4d3c7a67f50e576933"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: record the injected process and its dump, and nothing else",
+  "walk": "In the Processes tab click notepad.exe (4402) and press Add to findings. Make sure the region is dumped (windows.malfind --pid 4402 --dump). Do not add BackupAgent.exe or Outlook. Then press Save my findings.",
+  "task": "Add the injected process to Findings, dump its injected region so its hash is checked against the feed, leave the honest programs out, then Save my findings.",
+  "hint": "Your findings go to the incident ticket. Naming the backup agent would send IT to switch off backups on every PC, the one thing that saves you from ransomware.",
+  "done": "Proven, and fair. Notepad 4402 was started by a script from a fake remittance advice, holds a whole program copied into its memory, and calls 198.51.100.77 on 443. The dump's hash is on the feed as process injection (T1055). Next: keep the PC isolated and powered on until the disk is imaged too, block 198.51.100.77 and portal-sync.example at the proxy, sweep all PCs for the mutex Global\\cpk-7731, reset Anita's password, and send the dump to the Malware sandbox.",
+  "checks": [
+   {
+    "at": "pids",
+    "has": [
+     "4402"
+    ],
+    "why": "The injected process isn't in your findings: notepad.exe 4402."
+   },
+   {
+    "at": "malicious",
+    "has": [
+     "a16f416242ca7c9326447788e8d8135f4b500a57f716b9865cbdee4c2dfcc551"
+    ],
+    "why": "The injected region isn't dumped, or its hash didn't match the feed. Run windows.malfind --pid 4402 --dump."
+   },
+   {
+    "at": "pids",
+    "lacks": [
+     "2210",
+     "4012"
+    ],
+    "why": "An honest program is in your findings: the backup agent or Outlook. Remove it: RWX memory and a mail connection are normal for them."
+   }
+  ]
+ },
+ "id": "memory-champak",
+ "files": [
+  "README.txt",
+  "intel.json",
+  "memory/acc-pc03.json"
+ ]
+}

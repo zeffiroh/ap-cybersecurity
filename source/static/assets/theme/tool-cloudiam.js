@@ -92,7 +92,7 @@
         if (m && r.decision !== "allow") never[m[1]] = 1;
         return { e: e, r: r };
       }), attacker = rows.filter(function (x) { return bad.test(x.e.ip); });
-      var stillOk = attacker.filter(function (x) { return x.r.decision === "allow"; }).length, legit = rows.filter(function (x) { return !bad.test(x.e.ip) && x.r.decision !== "unknown"; });
+      var stillOk = attacker.filter(function (x) { return x.r.decision === "allow"; }).length, known = ((K.json(files[polFile] || "") || {}).identities || []).map(function (i) { return i.name; }), legit = rows.filter(function (x) { return !bad.test(x.e.ip) && (x.r.decision !== "unknown" || known.indexOf(x.e.identity) >= 0); });
       var broken = legit.filter(function (x) { return x.r.decision !== "allow"; }).length;
       F.r("out").hidden = false;
       F.r("out").innerHTML = '<table class="tl-table"><tr><th>Time</th><th>Identity</th><th>Action</th><th>From</th><th>Now</th><th>Why</th></tr>' + rows.map(function (x) {
@@ -101,7 +101,7 @@
       }).join("") + "</table>";
       F.msg(stillOk + " of " + attacker.length + " actions from the attacker's addresses would still be allowed; " + broken + " of " + legit.length + " normal actions would now be blocked." +
         (stillOk === 0 && broken === 0 ? " That's least privilege: the attack fails and normal work goes on." : ""));
-      F.ready({ pol: F.r("pol").value, n: stillOk, broken: broken, files: [polFile].filter(Boolean), blank: ["pol"] }, "Cloud IAM: " + stillOk + " attacker actions still allowed, " + broken + " normal actions broken");
+      F.ready({ pol: F.r("pol").value, n: stillOk, broken: broken, bad: list, identities: (d.identities || []).map(function (i) { return i.name; }), open: (d.buckets || []).filter(function (b) { return bucketIssues(b).some(function (i) { return /anyone|any principal/.test(i); }); }).map(function (b) { return b.name; }), files: [polFile].filter(Boolean), blank: ["pol"] }, "Cloud IAM: " + stillOk + " attacker actions still allowed, " + broken + " normal actions broken");
     });
     F.r("buckets").addEventListener("click", function () {
       var d;

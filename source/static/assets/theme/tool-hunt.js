@@ -44,7 +44,7 @@
     ["hyp", "attack", "verdict", "end"].forEach(function (k) { if (typeof init[k] === "string") h[k] = init[k]; });
     if (Array.isArray(init.steps)) h.steps = init.steps.slice();
     F.r("hyp").value = h.hyp; F.r("attack").value = h.attack; F.r("verdict").value = h.verdict; F.r("end").value = h.end;
-    function sync() { h.hyp = F.r("hyp").value; h.attack = F.r("attack").value.trim(); h.verdict = F.r("verdict").value; h.end = F.r("end").value; F.remember(h); }
+    function sync() { h.hyp = F.r("hyp").value; h.attack = F.r("attack").value.trim().toUpperCase(); h.verdict = F.r("verdict").value; h.end = F.r("end").value; F.remember(h); }
     function steps() {
       F.r("steps").innerHTML = h.steps.map(function (s, i) {
         return '<div class="th-step"><button type="button" data-del="' + i + '" aria-label="Remove">&times;</button><b>' + (i + 1) + ".</b> <code></code> in " + K.esc(s.file || "all files") +

@@ -141,15 +141,16 @@
         if (s) { s.textContent = x.ok ? "✓ done" : ""; s.className = x.ok ? "tw-ok" : ""; }
         if (m) m.textContent = show && !x.ok ? "Still to do: " + x.miss.join("; ") + "." : "";
       });
-      return { done: done, of: a.length };
+      return { done: done, of: a.length, ok: a.filter(function (x) { return x.ok; }).map(function (x) { return x.name; }) };
     }
     F.r("secs").addEventListener("input", function (e) { var i = e.target.getAttribute("data-i"); if (i == null) return; bodies[+i] = e.target.value; keep(); check(false); });
     F.r("title").addEventListener("input", keep);
-    F.r("tpl").addEventListener("change", function () { tpl = this.value; bodies = []; draw(); keep(); });
+    F.r("tpl").addEventListener("change", function () { tpl = this.value; bodies = []; draw(); keep(); F.note(T[tpl].sections.length + " sections"); });
     F.r("check").addEventListener("click", function () {
       var c = check(true);
       F.msg(c.done + " of " + c.of + " sections are complete." + (c.done === c.of ? " Ready to share." : ""));
-      F.ready({ tpl: tpl, title: F.r("title").value, text: markdown(tpl, F.r("title").value, bodies), n: c.done, blank: ["text"] }, T[tpl].title + ": " + (F.r("title").value || "untitled") + ", " + c.done + " of " + c.of + " sections complete");
+      var md = markdown(tpl, F.r("title").value, bodies);
+      F.ready({ tpl: tpl, title: F.r("title").value, text: md, n: c.done, ok: c.ok, terms: (md.toLowerCase().match(/[a-z0-9][a-z0-9._@:\/\\[\]-]*[a-z0-9\]]/g) || []).filter(function (t, i, a) { return a.indexOf(t) === i; }), blank: ["text"] }, T[tpl].title + ": " + (F.r("title").value || "untitled") + ", " + c.done + " of " + c.of + " sections complete");
     });
     F.r("md").addEventListener("click", function () { K.download((tpl + "-report").replace(/[^a-z-]/g, "") + ".md", markdown(tpl, F.r("title").value, bodies), "text/markdown"); });
     F.r("print").addEventListener("click", function () {

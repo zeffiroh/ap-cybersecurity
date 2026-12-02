@@ -6,6 +6,8 @@ from urllib.parse import quote
 
 import psycopg
 
+from sql import url
+
 from address import CONTACT_EMAIL, SITE_URL as SITE
 
 COURSE = "Aayat-AP-Prep"
@@ -128,7 +130,7 @@ def main():
     if not dry and not os.environ.get("SMTP_PASSWORD"):
         print("no SMTP_PASSWORD; notices not sent")
         return
-    with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+    with psycopg.connect(url()) as db:
         sent = 0
         smtp = None
         try:

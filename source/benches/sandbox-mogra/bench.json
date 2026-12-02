@@ -1,0 +1,72 @@
+{
+ "program": "sandbox",
+ "title": "Mogra Pharma: three files from the helpdesk, one of them bad",
+ "level": "Beginner",
+ "org": "Mogra Pharma, a medicine distributor in Indore, 300 staff, three files sent to the security team",
+ "intro": "Wednesday 25 November. The helpdesk has sent three files people were worried about: a shipping label script, a free PDF tool and an accounts software update. Look each one up, detonate it in the lab with the right settings, and decide. One is malicious, one is a nuisance, and one only looks scary.",
+ "levels": {
+  "walk": "Walkthrough: every step says which settings to pick, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the findings check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Malware sandbox on the bench",
+   "walk": "Press Open Malware sandbox at the top of this window. Read README.txt in the Evidence list first: it says where each file came from.",
+   "task": "Open the Malware sandbox on the bench's three samples and read the helpdesk note (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "lookup",
+   "title": "Look the hash up before you run anything",
+   "walk": "Pick Shipping_Label_7731.js and press Look up the hash first. The feed has never seen this exact file.",
+   "task": "Check whether the shipping label script is already known to the threat feed.",
+   "hint": "A known hash can save a detonation. An unknown hash only means nobody has reported this exact file yet.",
+   "ask": [["Is the script's hash already known as malicious in intel.json? (yes or no)", ["no"]]]
+  },
+  {
+   "id": "thin",
+   "title": "A run that shows nothing",
+   "walk": "Keep Windows 10 with Office, 60 s, tick Network on, and press Detonate. The report is thin. Read why.",
+   "task": "Detonate the script with a 60-second run and find out why the report is nearly empty.",
+   "hint": "Some samples wait before acting, so a short sandbox run ends before they wake up. Nothing happened is not the same as clean.",
+   "ask": [["About how many seconds does the script wait before it acts?", ["150", "150 s", "2.5 minutes", "two and a half minutes"]]]
+  },
+  {
+   "id": "full",
+   "title": "Run it long enough",
+   "walk": "Set Run time to 300 s and Detonate again. Open Behaviour and Network.",
+   "task": "Get a full report for the script: what it starts, which domain it calls, and how it stays.",
+   "hint": "Behaviour shows the process tree and the Run key; Network shows the DNS name and the download.",
+   "ask": [
+    ["Which domain does it call?", ["parcel-trackr.example"]],
+    ["Which program runs the downloaded DLL?", ["rundll32.exe", "rundll32"]]
+   ]
+  },
+  {
+   "id": "others",
+   "title": "Judge the other two by their behaviour",
+   "walk": "Detonate PDFeasy_Setup.exe and TallyPrime_Update_6.2.exe with clicks and network on, 180 s. Read the Report and Behaviour of each.",
+   "task": "Decide what the PDF tool and the accounts update are.",
+   "hint": "Changing the start page and showing adverts is adware: unwanted, not an attack. A signed vendor installer that stops and restarts its own service is normal.",
+   "ask": [
+    ["What kind of program is PDFeasy_Setup.exe? (one word)", ["adware", "PUP", "potentially unwanted"]],
+    ["Is the TallyPrime update malicious? (yes or no)", ["no"]]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: block the script's domain and show the block works",
+  "walk": "Pick Shipping_Label_7731.js and run it at 300 s with network on. In Network press Block in the lab firewall next to parcel-trackr.example, then Detonate again: the DNS answer is blocked and no DLL arrives. Keep the run in Our isolated lab. Press Save my findings.",
+  "task": "Show, in the lab, that blocking the script's domain stops its second stage, after the thin run taught you why it first looked clean. Don't use a public sandbox. Save my findings.",
+  "hint": "Proving a block in the lab before you ask the network team for it saves a change that does nothing. A public sandbox would show the attacker their file has been found.",
+  "done": "Proven. The script waits two and a half minutes, then downloads a DLL from parcel-trackr.example and runs it with rundll32, staying through a Run key. With the domain blocked, nothing arrives. Next: block parcel-trackr.example on the real firewall and web filter, search the proxy log for anyone who already reached it, remove the ParcelSync Run key wherever it exists, and send the IOCs to Indicators. Tell the PDFeasy user to uninstall it; let the accounts update go ahead.",
+  "checks": [
+   {"at": "proven", "has": ["parcel-trackr.example"], "why": "The block isn't proven: block parcel-trackr.example in Network, then detonate the script again."},
+   {"at": "lesson", "has": ["Shipping_Label_7731.js"], "why": "Run the script short first (60 s) to see the thin report, then long (300 s)."},
+   {"at": "public", "eq": false, "why": "A sample went to a public sandbox. That tells the attacker their file has been found; use the isolated lab."}
+  ]
+ }
+}

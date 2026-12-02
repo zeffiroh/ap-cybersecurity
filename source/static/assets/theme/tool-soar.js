@@ -92,7 +92,7 @@
       }).join("\n") + (risky.length ? '\n\n<span class="tso-warn">Check: ' + K.esc(risky.join("; ")) + "</span>" : "");
       var n = Object.keys(res.did).reduce(function (s, k) { return s + Object.keys(res.did[k]).length; }, 0), untouched = res.log.filter(function (l) { return !l.acts.length; }).length;
       F.msg(n + " automatic actions on " + list.length + " alerts; " + untouched + " left for a person." + (hostIso.length ? " Isolated: " + hostIso.join(", ") + "." : "") + F.compare(n, "playbook"));
-      F.ready({ pb: F.r("pb").value, file: F.r("q").value, n: n, blank: ["pb"] }, "SOAR playbook: " + n + " automatic actions on " + list.length + " alerts");
+      F.ready({ pb: F.r("pb").value, file: F.r("q").value, n: n, did: Object.keys(res.did).reduce(function (o, k) { o[k] = Object.keys(res.did[k]); return o; }, {}), left: res.log.filter(function (l) { return !l.acts.length; }).map(function (l) { return l.a.id; }), blank: ["pb"] }, "SOAR playbook: " + n + " automatic actions on " + list.length + " alerts");
     });
 
     F.note("Loading…");

@@ -1,0 +1,202 @@
+{
+ "program": "siem",
+ "title": "Chambal Toppers Academy: a password spray, a stolen deploy login and two decoys",
+ "level": "Beginner",
+ "org": "Chambal Toppers Academy, a JEE and NEET coaching institute in Kota with an online test-series portal for 1,400 students",
+ "intro": "Monday 23 November. A parent says her son never signed in to the test portal on Saturday night, but the portal shows he did. IT has pulled Saturday's three portal logs into the SIEM. Find out what really happened, tell the attacks from the institute's own jobs, and write the alert search that would have caught it.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to type and where to look, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the alert check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the SIEM search on the bench",
+   "walk": "Press Open the SIEM search at the top of this window. It opens on Chambal's three logs, not on a case. Read README.txt in the Evidence list below first: it lists the jobs that are normal on the portal.",
+   "task": "Open the SIEM search on Chambal's logs and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "load",
+   "title": "See what the SIEM has loaded",
+   "walk": "Look at the grey note at the top right of the SIEM search: it says how many events came from how many logs. Then press Search with the box empty (it runs index=main) and open the field 'source' on the left to see the three log names.",
+   "task": "Find how many events the SIEM loaded from Chambal's logs.",
+   "hint": "The note next to the title counts every line of every log the SIEM read.",
+   "ask": [
+    {
+     "q": "How many events did the SIEM load?",
+     "h": [
+      "e133553ea138da0438f229cc2273c76d2e44c23a1dcc98a8e7a0d1780a3a65cc"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "spray",
+   "title": "Find the password spray on the portal",
+   "walk": "Search: result=fail | stats count by src_ip | sort - count. The Statistics tab shows one address far above the rest. Then search: src_ip=203.0.113.77 event=login | stats dc(roll_no) to count how many different roll numbers it tried. Last, search: src_ip=203.0.113.77 result=success | table _time roll_no.",
+   "task": "Find the address with the most failed portal logins, how many different roll numbers it tried, and which account it got into.",
+   "hint": "One wrong password for many different accounts from one address is a password spray. dc() counts different values, so dc(roll_no) is the number of different accounts tried.",
+   "ask": [
+    {
+     "q": "Which address has the most failed portal logins?",
+     "h": [
+      "0c25434b09c62046f88142b1412b949ea7e9bc61479d71b2b74ab8dbc3d2d946"
+     ]
+    },
+    {
+     "q": "How many different roll numbers did that address try?",
+     "h": [
+      "15b7fc81acd7f43202e029d3eea86dbe666410f581a07b4336511d1acbbf8dd8",
+      "5cc47001f7c1334db3c568ddbb1c8ee51812aa8e75582ca616b1ec31bf2ddc16",
+      "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049"
+     ]
+    },
+    {
+     "q": "Which student's account did it get into? Give the roll number.",
+     "h": [
+      "030a7b9f5fb5545edd0af5a733e295a9d8139284a97e8d1eb2477daa48daab8f"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "export",
+   "title": "Follow the stolen account on the web server",
+   "walk": "Search: clientip=203.0.113.77 status=200 | table _time uri_path bytes useragent. Two requests worked after the sign-in. Read the uri_path of the big one, and the useragent column.",
+   "task": "Find what the attacker downloaded with the student's account, and what program made the requests.",
+   "hint": "A browser's user agent starts with Mozilla/5.0. Read README.txt: who is the export page meant for?",
+   "ask": [
+    {
+     "q": "Which page did 203.0.113.77 download after signing in? Give the path without the ?part.",
+     "h": [
+      "637919c9bed429df45e1a9c49087af29659f1d0a51c5ed8cc312fd7e1f3ad43a",
+      "7a02d84f0b6212cfc1aa499023365f31c8113bebaea5b31996af25ebda92ac94"
+     ]
+    },
+    {
+     "q": "What user agent did it use?",
+     "h": [
+      "99307e283e2665b6d3437967fc401e40af92f12e01bf83119d8e7491880cc1f3",
+      "9e1b99430f93dfd5eb890bbddbb41eefc39276ab6dbc99b6d96081606bb197d6",
+      "a53d9a2a74743627526e61ab7f8f2e9c37eb8ae3889c971012656d0c2002b75e"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ssh",
+   "title": "Find the SSH break-in on kta-portal01",
+   "walk": "Search: action=failure | stats count by src_ip, user | sort - count. One address guessed many names, and one account most of all. Then search: sourcetype=syslog Accepted | table _time user src_ip auth_method to see who got in, and how. Last, search: sourcetype=syslog command=* | table _time user run_as command to read what each account ran as root.",
+   "task": "Find the address that guessed SSH passwords, the account it got into, and the folder that account packed up as root.",
+   "hint": "Failed password lines are guesses; an Accepted password line from the same address means a guess worked. sudo lines show the command run as root in the command field.",
+   "ask": [
+    {
+     "q": "Which address guessed SSH passwords on kta-portal01?",
+     "h": [
+      "bfeb4c6192985efa05e7fa0740ac45708a515e569e7edaec7fc060ff72b44a0c"
+     ]
+    },
+    {
+     "q": "Which account did it get into?",
+     "h": [
+      "b7bd55c11b781b0ccc43aa6e57f9dadf0660e9d1d4e27e0979ee43a407d454ae"
+     ]
+    },
+    {
+     "q": "Which folder did that account pack into /tmp/.c.tgz with tar?",
+     "h": [
+      "1b545ba00d882f049a9df4303f4583d6d3a8cc876139dfb5abe59263c199b56f",
+      "dbb5faae09c263cf3e7076c4c53770fb369a5e9c4e79d077a6f9f36a9dbc2dfb",
+      "fd98ee76296cf4106b16d6ff03f708b3f23934a62684829917ec8a70bc35191e"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the two decoys are Chambal's own jobs",
+   "walk": "Search: sourcetype=access_combined | stats count by clientip | sort - count. The busiest address is not the attacker: compare it with item 1 in README.txt. Then look again at the Accepted logins table from the last step: one account signs in at 20:30 and runs rsync as root. Read its auth_method and compare it with item 3 in README.txt.",
+   "task": "Show that the busiest address on the portal and the 20:30 root rsync are the jobs the IT run book describes.",
+   "hint": "Lots of traffic is not an attack by itself, and a night-time root job is normal when it is the run book's job, from the run book's machine, signing in the run book's way. The attacker signed in with a password; the run book's job uses a key.",
+   "ask": [
+    {
+     "q": "Which address sent the most requests to the portal?",
+     "h": [
+      "04e981f331b6e7b0f33b8a3fbaa356c6df303172e12abf6c0cff5f4a5bfe435d"
+     ]
+    },
+    {
+     "q": "How does the backup account sign in? Give the auth_method.",
+     "h": [
+      "1179daceac81d0aa3cdcbc08b40b7c0b81dd687716327cd9e0f6dda4e3aa094d",
+      "20aab1f98b65f79fc05124309b891903eac6545c31eacef17ca5693597e9531e",
+      "2c70e12b7a0646f92279f427c7b38e7334d8e5389cff167a1dc30e73f826b683",
+      "f569a86d3c2c8d7dda26b5dbea20bd5c19eeb35dfc63fdb724bac4f21c227850"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: the alert search that would have caught it",
+  "walk": "Write the search the SOC will save as an alert and run it: result=fail | stats dc(roll_no) as rolls by src_ip | where rolls>=10. It counts, for each address, how many different roll numbers failed, and keeps only the addresses that tried 10 or more. It must find 203.0.113.77 and nothing else: not the Kota centre's shared address 192.0.2.10, and not the load test. The bench checks the last search you ran, so run this one last.",
+  "task": "Write and run a password-spray alert search over the portal's sign-in log that returns one row: the attacking address, and not the Kota centre's shared address or the load test. Run it last.",
+  "hint": "A spray tries many different accounts from one address, so count different roll numbers (dc), not failures. The Kota centre's 120 tablets share one address, but only 6 different students mistyped there.",
+  "done": "Alert written. Next in a real SOC: save it as a scheduled alert, block 203.0.113.77 and 198.51.100.23 at the firewall, reset KT240311's password and tell the family, turn off password logins over SSH and rotate the deploy key, fix the export page so only teachers can use it, and treat the ID-proof folder and the results file as leaked: report it to CERT-In within six hours, and follow the institute's data-breach plan for telling students and parents.",
+  "checks": [
+   {
+    "at": "n",
+    "eq": 1,
+    "why": "The last search doesn't return exactly one row. An alert that fires on the right address and nothing else returns one row here."
+   },
+   {
+    "at": "files",
+    "has": [
+     "portal-app.jsonl"
+    ],
+    "why": "The last search doesn't read the portal's sign-in log (portal-app.jsonl), which is where the roll numbers are."
+   },
+   {
+    "at": "files",
+    "only": [
+     "portal-app.jsonl"
+    ],
+    "why": "The last search pulls in events from other logs too. Keep the alert to failed portal sign-ins."
+   },
+   {
+    "at": [
+     "values",
+     "src_ip"
+    ],
+    "has": [
+     "203.0.113.77"
+    ],
+    "why": "The alert's results don't list 203.0.113.77, the address that sprayed 42 roll numbers."
+   },
+   {
+    "at": [
+     "values",
+     "src_ip"
+    ],
+    "lacks": [
+     "192.0.2.10",
+     "10.20.0.5"
+    ],
+    "why": "The alert fires on the Kota centre's shared address or the load test. Count different roll numbers per address, with a threshold of 10."
+   }
+  ]
+ },
+ "id": "siem-chambal",
+ "files": [
+  "README.txt",
+  "portal-access.log",
+  "portal-app.jsonl",
+  "portal-auth.log"
+ ]
+}

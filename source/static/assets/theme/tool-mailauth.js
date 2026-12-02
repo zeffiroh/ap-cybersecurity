@@ -99,7 +99,9 @@
       F.r("steps").innerHTML = r.steps.map(function (s) { return "<li>" + K.esc(s) + "</li>"; }).join("");
       F.msg("DMARC " + r.dmarc + ". " + (r.dmarc === "pass" && /freemail|gmail|outlook/.test(r.from) ? "Passing only proves the mail came from " + r.from + ", not who wrote it." : "") +
         (F.answer && F.answer.dmarc ? (F.answer.dmarc === r.dmarc && F.answer.spf === r.spf ? " Same as the recorded check." : " Different from the recorded check.") : ""));
-      F.ready({ file: name, spf: r.spf, dmarc: r.dmarc, n: r.dmarc === "pass" ? 1 : 0, blank: ["spf", "dmarc"] }, "Email authentication for " + K.base(name) + ": SPF " + r.spf + ", DMARC " + r.dmarc);
+      var db = records(F.r("dns").value), all = {};
+      Object.keys(mails).forEach(function (m) { try { var x = check(db, mails[m]); all[m] = { spf: x.spf, dkim: x.dkim, dmarc: x.dmarc, policy: x.policy || "", action: x.action }; } catch (e) { all[m] = null; } });
+      F.ready({ file: name, spf: r.spf, dmarc: r.dmarc, policy: r.policy || "", action: r.action, all: all, n: r.dmarc === "pass" ? 1 : 0, blank: ["spf", "dmarc"] }, "Email authentication for " + K.base(name) + ": SPF " + r.spf + ", DMARC " + r.dmarc);
       F.remember({ dns: F.r("dns").value, file: name });
     });
 

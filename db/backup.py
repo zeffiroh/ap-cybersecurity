@@ -4,11 +4,11 @@ USAGE = """Encrypted backups of the database.
     python db/backup.py dump FOLDER              save an encrypted backup of the database into FOLDER
     python db/backup.py fetch                    download the newest weekly backup from GitHub into .cache/backups
     python db/backup.py check FILE               open a backup and list its tables and row counts (changes nothing)
-    python db/backup.py restore FILE --to URL    put a backup into the database at URL (a Neon branch, or a test database)
+    python db/backup.py restore FILE --to URL    put a backup into the database at URL (a test database)
     python db/backup.py restore FILE --live      put a backup into the live database (asks you to type RESTORE)
 
 The password comes from BACKUP_PASSWORD, or BACKUP_PASSWORD in the project's .env, or it is asked for.
-The database comes from DATABASE_URL, or NEON_DATABASE_URL in .env (the same as db/sql.py).
+The database comes from DATABASE_URL, or .env, the same way as db/sql.py.
 Needs:  pip install "psycopg[binary]==3.2.3" cryptography
 """
 import getpass
@@ -72,7 +72,7 @@ def unseal(blob, pw):
 
 
 def tables(db):
-    names = [r[0] for r in db.execute("select tablename from pg_tables where schemaname = 'public' order by tablename")]
+    names = [r[0] for r in db.execute("select tablename from pg_tables where schemaname = 'public' and tablename not like '\\_%' order by tablename")]
     links = db.execute("""select ch.relname, pa.relname from pg_constraint c
                           join pg_class ch on ch.oid = c.conrelid join pg_class pa on pa.oid = c.confrelid
                           join pg_namespace n on n.oid = c.connamespace

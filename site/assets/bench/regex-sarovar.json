@@ -1,0 +1,187 @@
+{
+ "program": "regex",
+ "title": "Sarovar Heritage Trust: pull the password spray out of the booking log",
+ "level": "Beginner",
+ "org": "Sarovar Heritage Trust, which runs a lake museum and boat rides in Udaipur and sells tickets on its own booking portal, 11 office staff",
+ "intro": "Thursday 26 November, 08:30. The accounts login on the booking portal says 'last sign-in 22:21 yesterday', and the accountant went home at 17:00. Use regular expressions to pull the facts out of the portal's log: which accounts were tried, from where, and what happened next. The pattern will go into the log alerts, so it must catch the attack and stay quiet on the uptime checker and on staff who mistype their password.",
+ "levels": {
+  "walk": "Walkthrough: every step gives the pattern to type and says where to look, and the hints are open.",
+  "practice": "Practice: each step says what to find, not the pattern. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the pattern check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Regex tester on the bench",
+   "walk": "Press Open the Regex tester at the top of this window. It opens on Sarovar's own log, not on a case: the note at the top right says 2 files. Read README.txt in the Evidence list below first: it says what is normal in this log.",
+   "task": "Open Regex tester on Sarovar's log and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "word",
+   "title": "Start with one plain word",
+   "walk": "Set Text from to logs/portal-app.log: the log fills the text box. Leave Flags as i. Type login in Pattern and press Test: the message counts the matches, and each one is highlighted. Most of them are the uptime checker. Now type probe=uptime and press Test to count just those, and read the ip= on one of those lines.",
+   "task": "Count how often the word login appears in the portal log, then count how many of those are the uptime checker and find its address.",
+   "hint": "A plain word is a pattern too. It matches everywhere the word appears, including in a web address like /admin/login. That is why one word makes a noisy alert.",
+   "ask": [
+    {
+     "q": "How many matches does the pattern login give?",
+     "h": [
+      "17b42cc951ba20e8758efe6a97b12417362837be0174dd7fe1447e02beea2342",
+      "25fc0e7096fc653718202dc30b0c580b8ab87eac11a700cba03a7c021bc35b0c",
+      "ca8d44bc3bc8191cff5b1fa47ea1bff51cdae52fe6a248c8bc7c046c111820c3"
+     ]
+    },
+    {
+     "q": "How many of them are the uptime checker (probe=uptime)?",
+     "h": [
+      "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+      "aca5fb59db69e5dffeda36ff0bd65205f16720b7fa1893c4557e9216dfc276d5"
+     ]
+    },
+    {
+     "q": "From which address does the uptime checker come?",
+     "h": [
+      "6d99cbd08fc6c99cdb2d942a4cbb097c6b54496bbbc3ffd6351b145508dd2935"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failed",
+   "title": "Capture who and where with groups",
+   "walk": "Type   login_failed user=(\\S+) ip=(\\S+)   and press Test. \\S+ means 'one or more characters that aren't a space', and each pair of brackets is a group. The table below the text now has a row per match, with $1 (the user) and $2 (the address). Count the rows, then count the different names in $1 for 203.0.113.61.",
+   "task": "Write a pattern with two groups that pulls the user name and the address out of every failed sign-in. Count them, and count the account names tried from 203.0.113.61.",
+   "hint": "Copy the fixed part of the line exactly (login_failed user= ... ip=) and put a group where the part that changes goes.",
+   "ask": [
+    {
+     "q": "How many failed sign-ins are in the log?",
+     "h": [
+      "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918",
+      "d1a749ad879b6c07e1f356b260ba81f9cb5b4376072280c9994a5c125165b701"
+     ]
+    },
+    {
+     "q": "How many different account names were tried from 203.0.113.61?",
+     "h": [
+      "44778d82365e4af681c40d5f0eef5cf6f5899d3f0ac335050a7ed6779cf3f674",
+      "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "inside",
+   "title": "Did they get in, and what did they take?",
+   "walk": "Type   login_ok user=(\\S+) ip=(\\S+)   and press Test. One successful sign-in is not from the office (10.40.0.x): read its $1, and its time in the highlighted text. Then type   rows=(\\d+) ip=(\\S+)   and press Test. \\d+ means one or more digits. Compare the two exports with README.txt.",
+   "task": "Find the account the attacker got into and when, then find how many booking rows were exported from outside the office, and from which address.",
+   "hint": "A password spray tries a few common passwords on many accounts, slowly, so no single account locks. Look for the one that worked, then for what that account did next.",
+   "ask": [
+    {
+     "q": "Which account signed in from outside the office?",
+     "h": [
+      "bc62a3c14fec277e3dc6b504bf7c6348c2e421f8acc42032deddb0a96070f078"
+     ]
+    },
+    {
+     "q": "At what time did it sign in?",
+     "h": [
+      "50d857312b991aa32da4787aa44cfa85a07335a8761857dd26c4e7675150c5c6",
+      "b7f1bfb66291a2588b8d4406507015317db6d4fc4a2c666b9358c2cef51625d5",
+      "bfbd930c06ee3d8b4b52cec636d3b7e20c314290eb6319a9ba599fbe452a71e0",
+      "c4b402eb85cb4a5b8340bc2c16dbe7774a9e655a8bd5939004a088d5c06eb036"
+     ]
+    },
+    {
+     "q": "How many booking rows were exported from outside the office?",
+     "h": [
+      "0887601dd3d52e18ebc6fbba888710496def55c9fc76f26643f52af874a49c78",
+      "1fdc5156dff53e1ed8febfd0bfdfeedba271cde3e7bae67acd44e715a1badc78"
+     ]
+    },
+    {
+     "q": "From which address?",
+     "h": [
+      "6d992385870c18d4014dcc35efa3da8e67915bc84a60b3c9fca78177dc827d5c"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Rule out the two decoys",
+   "walk": "Go back to   login_failed user=(\\S+) ip=(\\S+)   and press Test. One row comes from the office (10.40.0.x): read its $1. Then type   user=meenakshi   and press Test: 14 seconds after the failed try, the same person signed in from the same desk. The other decoy is the uptime checker from the word step: it opens the sign-in page but never signs in.",
+   "task": "Show that the one failed sign-in from the office is a staff member mistyping, and that the uptime checker's visits are not sign-in attempts.",
+   "hint": "One wrong password, then the right one a few seconds later from the same office address, is a person. A spray is many accounts from addresses outside.",
+   "ask": [
+    {
+     "q": "Whose failed sign-in came from the office?",
+     "h": [
+      "749c95fdec78587120526309732edac2042bd8e6d2f679e76126314f09f20529"
+     ]
+    },
+    {
+     "q": "What event did the log write for her 14 seconds later?",
+     "h": [
+      "31e14f8175cb0980deb6ae418d94e9bcd25e3820a4a587ec1038f383faa525d4",
+      "375f9f886c906f14c6fb574f61272a8fde3b279f21c3fa7a035667e1145ede21"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: one pattern for the alert",
+  "walk": "With Text from set to logs/portal-app.log (and the text box not edited), type   login_failed user=(\\S+) ip=(203\\.0\\.113\\.\\d+)   and press Test. The backslash before each dot makes it a real dot, not 'any character'. The message should say 11 matches: every failed sign-in from the attacker's addresses, and not Meenakshi's from the office. The group table shows the 6 accounts and the 2 addresses. The bench reads the result each time you press Test.",
+  "task": "Write one pattern, tested on logs/portal-app.log, that matches every failed sign-in from outside the office and nothing else (not the office typo, not the uptime checker, not any successful sign-in), with groups for the user and the address.",
+  "hint": "Start from the failed sign-in pattern with two groups, then make the address group only accept the outside range the attack came from. Escape the dots with a backslash.",
+  "done": "Proved: the pattern matches the 11 failed sign-ins of the spray and none of the trust's own lines. Next for the trust: reset the accounts password and sign it out everywhere; turn on two-step sign-in for every portal account and lock an account after a few wrong passwords; block 203.0.113.61 to 203.0.113.63; put this pattern in the log alerts; report the unauthorised access to CERT-In within 6 hours; and tell the trustees that 4,120 visitors' booking details were copied, so they can decide how to tell those visitors.",
+  "checks": [
+   {
+    "at": "file",
+    "eq": "logs/portal-app.log",
+    "why": "Set Text from to logs/portal-app.log and test the pattern on the whole log."
+   },
+   {
+    "at": "n",
+    "eq": 11,
+    "why": "The pattern should match exactly 11 times: every failed sign-in from 203.0.113.61 and 203.0.113.62, and not Meenakshi's from the office, the uptime checker or any successful sign-in."
+   },
+   {
+    "at": [
+     "cols",
+     1
+    ],
+    "only": [
+     "203.0.113.61",
+     "203.0.113.62"
+    ],
+    "why": "The address group should capture only the attacker's two addresses."
+   },
+   {
+    "at": [
+     "cols",
+     0
+    ],
+    "has": [
+     "admin",
+     "ticketdesk",
+     "accounts",
+     "curator",
+     "director",
+     "booking"
+    ],
+    "why": "The user group should capture all six account names tried."
+   }
+  ]
+ },
+ "id": "regex-sarovar",
+ "files": [
+  "README.txt",
+  "logs/portal-app.log"
+ ]
+}

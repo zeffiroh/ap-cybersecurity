@@ -1,0 +1,133 @@
+{
+ "account": "medkart-prod",
+ "identities": [
+  {
+   "name": "app-uploads",
+   "type": "user",
+   "note": "key MKA7Q2ZC4R8VNX31, built into the MedKart app 4.2: phones upload prescription photos to rx-uploads/2027-12/",
+   "policies": [
+    {
+     "name": "app-storage-and-db",
+     "statements": [
+      {
+       "effect": "Allow",
+       "actions": [
+        "GetCallerIdentity"
+       ],
+       "resources": [
+        "*"
+       ]
+      },
+      {
+       "effect": "Allow",
+       "actions": [
+        "PutObject",
+        "GetObject",
+        "ListObjects",
+        "ListTables",
+        "ReadRows"
+       ],
+       "resources": [
+        "bucket/rx-uploads",
+        "bucket/rx-uploads/*",
+        "db/orders-db",
+        "db/orders-db/addresses"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rx-archiver",
+   "type": "user",
+   "note": "nightly job in the office: zips the month's prescriptions into rx-uploads/archive/",
+   "policies": [
+    {
+     "name": "archive-write",
+     "statements": [
+      {
+       "effect": "Allow",
+       "actions": [
+        "PutObject"
+       ],
+       "resources": [
+        "bucket/rx-uploads/archive/*"
+       ],
+       "conditions": {
+        "source_ip": [
+         "203.0.113.90/32"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "r.das",
+   "type": "user",
+   "note": "cloud administrator",
+   "policies": [
+    {
+     "name": "admin",
+     "statements": [
+      {
+       "effect": "Allow",
+       "actions": [
+        "*"
+       ],
+       "resources": [
+        "*"
+       ],
+       "conditions": {
+        "mfa": true
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "org_guardrails": [
+  {
+   "name": "protect-audit-trail",
+   "statements": [
+    {
+     "effect": "Deny",
+     "actions": [
+      "StopLogging",
+      "DeleteTrail"
+     ],
+     "resources": [
+      "*"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "no-new-keys-for-apps",
+   "statements": [
+    {
+     "effect": "Deny",
+     "actions": [
+      "CreateAccessKey"
+     ],
+     "resources": [
+      "identity/app-*"
+     ]
+    }
+   ]
+  }
+ ],
+ "buckets": [
+  {
+   "name": "rx-uploads",
+   "public_read": false,
+   "encrypted": true,
+   "versioning": true,
+   "access_logging": true,
+   "note": "prescription photos and monthly archives"
+  }
+ ]
+}

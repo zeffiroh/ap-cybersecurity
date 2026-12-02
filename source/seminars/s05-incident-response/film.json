@@ -33,7 +33,7 @@
    "secs": 1.0
   },
   {
-   "say": "This is what the incident team collected: the VPN log, Windows event logs from the design workstation eng-ws14 and the file server fs02, a process export, and saved output from Volatility, Hayabusa and Velociraptor. Over the next twenty minutes we take custody, rebuild the night on one timeline, follow the attacker through the process tree and memory, name every step in ATT&CK, and write the report. Everything you'll see is real software on a real Linux machine."
+   "say": "This is what the incident team collected: the VPN log, Windows event logs from the design workstation eng-ws14 and the file server fs02, a process export, and saved output from Volatility, Hayabusa and Velociraptor. In this video we take custody, rebuild the night on one timeline, follow the attacker through the process tree and memory, name every step in ATT&CK, and write the report. Everything you'll see is real software on a real Linux machine."
   },
   {
    "close": "files",
@@ -67,7 +67,7 @@
    ],
    "type": "find . -type f ! -name '*.py' ! -name '*.sql' ! -name 'custody*' | sort | xargs sha256sum | tee custody-hashes.txt | cut -c1-16,65-",
    "wait": 3.5,
-   "cps": 16
+   "cps": 34
   },
   {
    "after": "Sixteen files, each with a hash. If anyone changes even one byte later, its hash changes completely. Now the custody log: who received what, and when."
@@ -85,14 +85,43 @@
    "settle": 1.5
   },
   {
+   "after": "One row per file or group of files: the time in UTC, the file, its hash, what was done with it, and by whom."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "time_utc,file,sha256 (first 16),action,by\n2026-11-07 01:40,vpn.log,see custody-hashes.txt,received from IT (export by r.joshi),IR analyst\n2026-11-07 01:40,eventlogs/*.jsonl,see custody-hashes.txt,received from IT (exported 01:20),IR analyst\n2026-11-07 01:40,captured/volatility-eng-ws14.txt,see custody-hashes.txt,received from IR team (image taken 01:14),IR analyst\n2026-11-07 01:41,suspect/RESTORE-FILES.txt,see custody-hashes.txt,opened read-only for review,IR analyst\n",
+   "type": "time_utc,file,sha256 (first 16),action,by\n",
    "enter": false,
-   "cps": 40
+   "cps": 60
+  },
+  {
+   "after": "The VPN log and the event logs, received from IT."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "2026-11-07 01:40,vpn.log,see custody-hashes.txt,received from IT (export by r.joshi),IR analyst\n2026-11-07 01:40,eventlogs/*.jsonl,see custody-hashes.txt,received from IT (exported 01:20),IR analyst\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "The memory output from the incident team, and the ransom note, opened read-only."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "2026-11-07 01:40,captured/volatility-eng-ws14.txt,see custody-hashes.txt,received from IR team (image taken 01:14),IR analyst\n2026-11-07 01:41,suspect/RESTORE-FILES.txt,see custody-hashes.txt,opened read-only for review,IR analyst\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -192,7 +221,7 @@
    "settle": 1.5
   },
   {
-   "wait": 5
+   "wait": 2
   },
   {
    "after": "Three views, one per kind of log, then one query that joins them and keeps 22:40 on Friday to one in the morning. The VPN log and Windows both use UTC, so they line up directly."
@@ -258,7 +287,7 @@
    "cps": 16
   },
   {
-   "after": "Under s.kale's remote desktop session, one cmd window starts everything: whoami, net group, nltest, then a hidden PowerShell that downloads r.zip and unpacks it to C:\\Users\\Public. Then rundll32 with comsvcs.dll MiniDump 724: a tool already on every Windows machine, used to copy the memory of process 724, which is lsass. Then nt.exe reads that dump, and px.exe connects to 10.50.1.12, the file server, as adm.rjoshi, with a hash instead of a password. Now the file server."
+   "after": "Under s.kale's remote desktop session, one cmd window starts everything: whoami, net group, nltest, then a hidden PowerShell that downloads r.zip and unpacks it in the Public folder. Then rundll32 with comsvcs.dll MiniDump 724: a tool already on every Windows machine, used to copy the memory of process 724, which is lsass. Then nt.exe reads that dump, and px.exe connects to 10.50.1.12, the file server, as adm.rjoshi, with a hash instead of a password. Now the file server."
   },
   {
    "use": "term",
@@ -274,7 +303,7 @@
    "cps": 16
   },
   {
-   "after": "The backup agent at 21:00 is normal. At 23:20 WinUpdSvc starts as SYSTEM, copies locker.exe from the workstation, deletes the shadow copies, turns off boot recovery, and runs the locker on D:\\Shares."
+   "after": "The backup agent at 21:00 is normal. At 23:20 WinUpdSvc starts as SYSTEM, copies locker.exe from the workstation, deletes the shadow copies, turns off boot recovery, and runs the locker on the Shares folder of the D drive."
   },
   {
    "keys": [
@@ -360,7 +389,7 @@
    "cps": 16
   },
   {
-   "after": "Every service was created in March 2025 except one: WinUpdSvc, created at 23:20:09 on the night. A name that sounds like Windows Update, a program in C:\\Windows, and running as LocalSystem. And Microsoft Defender is stopped."
+   "after": "Every service was created in March 2025 except one: WinUpdSvc, created at 23:20:09 on the night. A name that sounds like Windows Update, a program in the Windows folder, and running as LocalSystem. And Microsoft Defender is stopped."
   },
   {
    "keys": [
@@ -386,14 +415,147 @@
    "settle": 1.5
   },
   {
+   "after": "Three columns: the time, the technique, and the evidence."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "time_utc  technique                                   evidence\n22:44     T1133 External Remote Services, T1078 Valid  vpn.log: s.kale, no MFA, 2nd try (on leave)\n22:52     T1021.001 Remote Desktop Protocol             eng-ws14 4624 type 10 from 10.50.9.21\n22:54     T1033 / T1069.002 / T1018 Discovery           whoami /groups, net group Domain Admins, nltest\n22:58     T1105 Ingress Tool Transfer                   powershell iwr r.zip from 203.0.113.140\n23:05     T1003.001 OS Credential Dumping: LSASS        rundll32 comsvcs.dll MiniDump 724 (Volatility cmdline)\n23:19     T1550.002 Use Alternate Auth: Pass the Hash   px.exe -u adm.rjoshi -H ...; fs02 4624 NTLM type 3\n23:20     T1543.003 / T1569.002 Windows Service         7045 WinUpdSvc C:\\Windows\\WinUpdSvc.exe\n23:41     T1490 Inhibit System Recovery                 vssadmin delete shadows; bcdedit recoveryenabled no\n23:42     T1486 Data Encrypted for Impact               locker.exe; 1,842 files .garnet-locked\n(claim)   Exfiltration, to confirm                      1.84 GB out in s.kale's VPN session vs note's 1.8 GB\n",
+   "type": "time_utc  technique                                   evidence\n",
    "enter": false,
-   "cps": 44
+   "cps": 60
+  },
+  {
+   "after": "The way in: valid credentials on an external remote service, the VPN, with no MFA."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "22:44     T1133 External Remote Services, T1078 Valid  vpn.log: s.kale, no MFA, 2nd try (on leave)\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Remote desktop to the workstation."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "22:52     T1021.001 Remote Desktop Protocol             eng-ws14 4624 type 10 from 10.50.9.21\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Discovery: who am I, who are the domain admins, where are the domain controllers."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "22:54     T1033 / T1069.002 / T1018 Discovery           whoami /groups, net group Domain Admins, nltest\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "The download of the attacker's tools."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "22:58     T1105 Ingress Tool Transfer                   powershell iwr r.zip from 203.0.113.140\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Credential dumping from lsass."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "23:05     T1003.001 OS Credential Dumping: LSASS        rundll32 comsvcs.dll MiniDump 724 (Volatility cmdline)\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Pass the hash, with adm.rjoshi's stolen hash."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "23:19     T1550.002 Use Alternate Auth: Pass the Hash   px.exe -u adm.rjoshi -H ...; fs02 4624 NTLM type 3\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "A new Windows service on the file server."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "23:20     T1543.003 / T1569.002 Windows Service         7045 WinUpdSvc C:\\Windows\\WinUpdSvc.exe\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Inhibit system recovery: the shadow copies and boot recovery."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "23:41     T1490 Inhibit System Recovery                 vssadmin delete shadows; bcdedit recoveryenabled no\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "The encryption itself, 1,842 files."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "23:42     T1486 Data Encrypted for Impact               locker.exe; 1,842 files .garnet-locked\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "And the last line is honest. The exfiltration is a claim. 1.84 gigabytes leaving in s.kale's VPN session supports it, but we still have to confirm it."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "(claim)   Exfiltration, to confirm                      1.84 GB out in s.kale's VPN session vs note's 1.8 GB\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -405,9 +567,6 @@
     "ctrl+s"
    ],
    "wait": 1
-  },
-  {
-   "after": "Nine techniques, each with its proof. The last line is honest: the exfiltration is a claim, and 1.84 gigabytes leaving in s.kale's VPN session supports it, but we still have to confirm it."
   },
   {
    "close": "note",
@@ -438,7 +597,10 @@
    "cps": 16
   },
   {
-   "after": "Play it once as the incident lead and once as the managing director. The lessons that matter most: isolate, don't switch off, because memory is evidence; close the way in before you restore; and start the CERT-In clock when you noticed."
+   "after": "Play it once as the incident lead and once as the managing director. The lessons that matter most. Isolate, don't switch off, because memory is evidence. Close the way in before you restore. And start the CERT-In clock when you noticed, at 00:31 UTC."
+  },
+  {
+   "after": "On the course site, you then make the first call for real, in the EDR console. You isolate eng-ws14 and fs02, kill the attacker's four processes, and quarantine the four files that would start it all again at the next boot."
   },
   {
    "keys": [
@@ -464,14 +626,69 @@
    "settle": 1.5
   },
   {
+   "after": "The summary starts with who it's for."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "EXECUTIVE SUMMARY (for the Managing Director)\nLate on Friday 6 November, someone logged in to our VPN as Sachin Kale, who is on leave, using his\npassword. MFA was not turned on for his account. Within an hour they took an administrator's\ncredentials, reached the file server and, at 23:42 UTC, locked 1,842 engineering and quality files.\nThe nightly backup on the network was locked too. The Thursday tape backup is safe and tested.\nThey claim to have copied 1.8 GB of drawings; our VPN records show 1.84 GB left in that session.\n\nDecisions needed today\n  1. Approve the 14-hour restore from Thursday's tape. Work after Thursday 21:00 must be redone.\n  2. Make MFA compulsory on the VPN before anyone reconnects.\n  3. Reset the adm.rjoshi and s.kale passwords, and all administrator passwords.\n  4. Approve the CERT-In report, due 06:31 UTC (6 hours after we noticed, at 00:31).\n  5. Do not contact or pay the attackers without legal and insurer advice.\n\nTECHNICAL ANNEX: timeline (timeline.sql), ATT&CK map (attack-map.txt), custody (custody.csv)\n",
+   "type": "EXECUTIVE SUMMARY (for the Managing Director)\n",
    "enter": false,
-   "cps": 40
+   "cps": 60
+  },
+  {
+   "after": "Then what happened, in five plain lines. No technique numbers, no hashes, nothing the managing director has to look up."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "Late on Friday 6 November, someone logged in to our VPN as Sachin Kale, who is on leave, using his\npassword. MFA was not turned on for his account. Within an hour they took an administrator's\ncredentials, reached the file server and, at 23:42 UTC, locked 1,842 engineering and quality files.\nThe nightly backup on the network was locked too. The Thursday tape backup is safe and tested.\nThey claim to have copied 1.8 GB of drawings; our VPN records show 1.84 GB left in that session.\n\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Then the decisions needed today."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "Decisions needed today\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Five of them, each one a yes or no: the restore, MFA, the passwords, the CERT-In report, and no contact with the attackers without advice."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "  1. Approve the 14-hour restore from Thursday's tape. Work after Thursday 21:00 must be redone.\n  2. Make MFA compulsory on the VPN before anyone reconnects.\n  3. Reset the adm.rjoshi and s.kale passwords, and all administrator passwords.\n  4. Approve the CERT-In report, due 06:31 UTC (6 hours after we noticed, at 00:31).\n  5. Do not contact or pay the attackers without legal and insurer advice.\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "And the technical annex, which points to the timeline, the ATT&CK map and the custody log we built today."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "\nTECHNICAL ANNEX: timeline (timeline.sql), ATT&CK map (attack-map.txt), custody (custody.csv)\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -483,9 +700,6 @@
     "ctrl+s"
    ],
    "wait": 1
-  },
-  {
-   "after": "No technique numbers, no hashes, nothing the managing director has to look up. The annex points to the timeline, the ATT&CK map and the custody log we built today."
   },
   {
    "close": "note",

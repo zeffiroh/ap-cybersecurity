@@ -97,7 +97,7 @@
    ],
    "type": "sha256sum *.* eventlogs/* | cut -c1-16,65-",
    "wait": 2.5,
-   "cps": 16
+   "cps": 30
   },
   {
    "use": "term",
@@ -110,7 +110,7 @@
    ],
    "type": "jq -r '.[] | [.id, .time[11:16], .host, .user, .rule] | @tsv' alerts-night.json | column -t -s $'\\t'",
    "wait": 4,
-   "cps": 16
+   "cps": 34
   },
   {
    "after": "Twelve alerts. A first guess at which belong together: four of them are on acc-lt03, j.walsh's laptop, between 00:03 and 00:13, and a large upload from the same laptop at 00:46. A download, a remote access tool, discovery commands, a program in ProgramData, and an upload. That reads like one story. We'll test the guess."
@@ -137,7 +137,7 @@
    ],
    "type": "jq -r '.[] | select(.host != \"acc-lt03\") | [.id, .detail] | @tsv' alerts-night.json | cut -c1-200",
    "wait": 4,
-   "cps": 16
+   "cps": 34
   },
   {
    "after": "Three are planned changes with change numbers. k.lee had Caps Lock on, at her own desk. m.chen's new iPhone had MFA approved from the office. a.nguyen's inbox rule files real tax office mail. The unknown phone on the Wi-Fi has nothing else in any log: keep it open, low, and ask the client. The five on acc-lt03 are one intrusion, and they should say so, so the client reads one story, not five."
@@ -155,14 +155,43 @@
    "settle": 1.5
   },
   {
+   "after": "One incident number for the intrusion, with the laptop and the user."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "INTRUSION INC-1112 on acc-lt03 (j.walsh), five alerts, one story:\n  AL-8401 TP  fake support site, LedgerPro_Support.exe downloaded 00:04\n  AL-8403 TP  that file is RemoteHelper, a remote access tool, connected to its relay 00:04\n  AL-8404 TP  attacker's commands through rhagent.exe: whoami /all, net use 00:09\n  AL-8408 TP  svc-sync.exe = rclone (OriginalFileName), dropped in ProgramData 00:13\n  AL-8406 TP  2.26 GB of S:\\Clients\\2026 copied to storage.cloudbox.example from 00:16\nBenign or expected:\n  AL-8402 inbox rule by a.nguyen from the office for real tax office mail\n  AL-8405 patch push CHG-0417     AL-8409 monthly archive CHG-0412     AL-8410 CHG-0418\n  AL-8407 k.lee Caps Lock, same desk     AL-8411 new iPhone, MFA approved from the office\n  AL-8412 unknown Wi-Fi phone: no other logs; ask the client to identify it (open, low)\n",
+   "type": "INTRUSION INC-1112 on acc-lt03 (j.walsh), five alerts, one story:\n",
    "enter": false,
-   "cps": 46
+   "cps": 60
+  },
+  {
+   "after": "Its five alerts, in the order they happened: the download, the remote tool, the commands, the copy tool, and the upload."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "  AL-8401 TP  fake support site, LedgerPro_Support.exe downloaded 00:04\n  AL-8403 TP  that file is RemoteHelper, a remote access tool, connected to its relay 00:04\n  AL-8404 TP  attacker's commands through rhagent.exe: whoami /all, net use 00:09\n  AL-8408 TP  svc-sync.exe = rclone (OriginalFileName), dropped in ProgramData 00:13\n  AL-8406 TP  2.26 GB of S:\\Clients\\2026 copied to storage.cloudbox.example from 00:16\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Then the rest, each with the fact that explains it."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "Benign or expected:\n  AL-8402 inbox rule by a.nguyen from the office for real tax office mail\n  AL-8405 patch push CHG-0417     AL-8409 monthly archive CHG-0412     AL-8410 CHG-0418\n  AL-8407 k.lee Caps Lock, same desk     AL-8411 new iPhone, MFA approved from the office\n  AL-8412 unknown Wi-Fi phone: no other logs; ask the client to identify it (open, low)\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -230,7 +259,7 @@
    ],
    "type": "grep -E 'ledgerpro-support|remotehelper|toolmirror|filedrop' dns.log | awk '{print $2, $5, $7}'",
    "wait": 3,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Only acc-lt03, 10.40.0.23. One laptop, one victim. In the course notebook you write the cloud storage search again in KQL to check yourself: two tools, one answer."
@@ -257,7 +286,7 @@
    ],
    "type": "jq -r 'select(.EventID==1) | [.TimeCreated[11:19], (.Data.Image | split(\"\\\\\") | last), .Data.OriginalFileName, (.Data.ParentImage | split(\"\\\\\") | last)] | @tsv' eventlogs/Sysmon.jsonl | column -t",
    "wait": 4,
-   "cps": 16
+   "cps": 45
   },
   {
    "after": "Read the right-hand columns. LedgerPro_Support.exe was built as RemoteHelper.exe. RemoteHelper's agent starts cmd, and cmd starts whoami, net and PowerShell: the attacker typing through the remote tool. Then svc-sync.exe, whose original name is rclone.exe, a well-known file copy tool. The commands it ran:"
@@ -273,10 +302,10 @@
    ],
    "type": "jq -r 'select(.EventID==1 and .Data.OriginalFileName==\"rclone.exe\") | .TimeCreated[11:19] + \"  \" + .Data.CommandLine' eventlogs/Sysmon.jsonl",
    "wait": 3,
-   "cps": 16
+   "cps": 40
   },
   {
-   "after": "copy S:\\Clients\\2026 to fd, then to cb with eight transfers at once. And on the wire, tshark lists every server name acc-lt03 opened TLS to."
+   "after": "First it checks its version. Then it copies the Clients 2026 folder on the S drive to a remote called fd, and a minute later to one called cb, with eight transfers at once. And on the wire, tshark lists every server name acc-lt03 opened TLS to."
   },
   {
    "use": "term",
@@ -289,10 +318,10 @@
    ],
    "type": "tshark -r capture.pcap -Y 'tls.handshake.type == 1' -T fields -e tls.handshake.extensions_server_name | sort | uniq -c | sort -rn",
    "wait": 4,
-   "cps": 16
+   "cps": 34
   },
   {
-   "after": "The capture agrees: the support site, the remote tool's relay, the mirror, and the cloud storage, many times over."
+   "after": "The capture agrees: the support site, the remote tool's relay, the mirror, and the cloud storage eight times. The one other name, app.ledgerpro.example, is the firm's real accounting software."
   },
   {
    "keys": [
@@ -316,10 +345,10 @@
    ],
    "type": "jq -r '.[] | [.indicator, .verdict, .source, (.tags | join(\"; \"))] | @tsv' intel.json | column -t -s $'\\t'",
    "wait": 3.5,
-   "cps": 16
+   "cps": 34
   },
   {
-   "after": "The support site and its address are known phone scams. The remote tool's relay isn't on this client's allow list. And storage.cloudbox.example is allowed, because reception uses it. You can't block it without breaking the practice, so the response is to get the attacker's account, wf-bkp-1112, shut down. In ATT&CK: T1219, remote access software; T1036, masquerading, for the renamed rclone; and T1567.002, exfiltration to cloud storage."
+   "after": "The support site and its address are known phone scams. The remote tool's relay isn't on this client's allow list. And storage.cloudbox.example is allowed, because reception uses it. You can't block it without breaking the practice, so the response is to get the attacker's account, wf-bkp-1112, shut down. In ATT&CK: T1219, remote access software. T1036.003, masquerading by renaming a real tool, for the renamed rclone. And T1567.002, exfiltration to cloud storage."
   },
   {
    "keys": [
@@ -345,14 +374,43 @@
    "settle": 1.5
   },
   {
+   "after": "The ask: cut the laptop off and disable the account now, and call j.walsh before 02:00 UTC, which is noon in Brisbane."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "ASK: Practice principal: approve that we cut acc-lt03 off the network and disable j.walsh's account now, and call j.walsh before 02:00 UTC (12:00 Brisbane).\n\nSeverity: CRITICAL. Client tax files left the practice: 2.26 GB of S:\\Clients\\2026 went to a cloud storage account we don't control, 00:16 to 00:46 UTC (10:16 to 10:46 Brisbane).\n\nWhat we know: j.walsh downloaded \"LedgerPro support\" from a fake site at 00:04 UTC. It installed RemoteHelper, a remote access tool. Through it someone ran commands, downloaded rclone renamed svc-sync.exe, and copied the client folder. Your firewall blocked their first choice, filedrop.example; the copy then used storage.cloudbox.example, which reception also uses.\nWhat we don't know: who the cloud account wf-bkp-1112 belongs to; whether the remote session is still open; whether other laptops were called.\nWhat we have changed: nothing yet. What we have not done: we have not contacted the support site or the storage company.\n",
+   "type": "ASK: Practice principal: approve that we cut acc-lt03 off the network and disable j.walsh's account now, and call j.walsh before 02:00 UTC (12:00 Brisbane).\n\n",
    "enter": false,
-   "cps": 42
+   "cps": 60
+  },
+  {
+   "after": "Severity critical, and the one fact that decided it: client tax files left the practice."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "Severity: CRITICAL. Client tax files left the practice: 2.26 GB of S:\\Clients\\2026 went to a cloud storage account we don't control, 00:16 to 00:46 UTC (10:16 to 10:46 Brisbane).\n\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Then what we know, in plain words, what we don't know yet, and what we have and haven't done."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "What we know: j.walsh downloaded \"LedgerPro support\" from a fake site at 00:04 UTC. It installed RemoteHelper, a remote access tool. Through it someone ran commands, downloaded rclone renamed svc-sync.exe, and copied the client folder. Your firewall blocked their first choice, filedrop.example; the copy then used storage.cloudbox.example, which reception also uses.\nWhat we don't know: who the cloud account wf-bkp-1112 belongs to; whether the remote session is still open; whether other laptops were called.\nWhat we have changed: nothing yet. What we have not done: we have not contacted the support site or the storage company.\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -407,6 +465,9 @@
    "cps": 16
   },
   {
+   "after": "No errors, and the same advice as before about the log source."
+  },
+  {
    "use": "term",
    "at": [
     0.5,
@@ -416,8 +477,8 @@
     "ctrl+u"
    ],
    "type": "zircolite -e eventlogs/Sysmon.jsonl -r rules/renamed-rclone.yml",
-   "wait": 8,
-   "cps": 16
+   "wait": 4,
+   "cps": 30
   },
   {
    "after": "Three matches, all svc-sync.exe, the first at 00:14:02 running version, two minutes before any data moved. What would make it noisy: IT staff who rename rclone for a real backup job. That goes in the false positives, with the path to exclude."
@@ -446,14 +507,69 @@
    "settle": 1.5
   },
   {
+   "after": "The time, in UTC and in Brisbane time."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "SHIFT REPORT  night to morning  12 Nov 2026 02:00 UTC (12:00 Brisbane)\nOPEN\n  INC-1112 (AL-8401, 8403, 8404, 8408, 8406) data theft from acc-lt03. Owner: client principal + IR on call.\n    Next: isolate acc-lt03, remove RemoteHelper, report cb:wf-bkp-1112 to the storage company.\n  AL-8412 unknown phone on staff Wi-Fi. Owner: client office manager. Next: identify it.\nCLOSED  AL-8402, 8405, 8407, 8409, 8410, 8411: benign or a planned change (reasons in the queue).\nWATCH   relay.remotehelper.example, ledgerpro-support.example, 203.0.113.91 from any host;\n        OriginalFileName rclone.exe anywhere (new rule, sid wf-0001).\nCALLS   00:58 UTC principal (escalation by phone and SMS).   HINTS OPENED: 0\n",
+   "type": "SHIFT REPORT  night to morning  12 Nov 2026 02:00 UTC (12:00 Brisbane)\n",
    "enter": false,
-   "cps": 44
+   "cps": 60
+  },
+  {
+   "after": "What's still open: the incident with its five alerts, an owner and the next steps, and the unknown phone."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "OPEN\n  INC-1112 (AL-8401, 8403, 8404, 8408, 8406) data theft from acc-lt03. Owner: client principal + IR on call.\n    Next: isolate acc-lt03, remove RemoteHelper, report cb:wf-bkp-1112 to the storage company.\n  AL-8412 unknown phone on staff Wi-Fi. Owner: client office manager. Next: identify it.\nCLOSED  AL-8402, 8405, 8407, 8409, 8410, 8411: benign or a planned change (reasons in the queue).\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "What we closed, in one line, with the reasons left in the queue."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "WATCH   relay.remotehelper.example, ledgerpro-support.example, 203.0.113.91 from any host;\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "What the morning team should watch for, including the new rule."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "        OriginalFileName rclone.exe anywhere (new rule, sid wf-0001).\nCALLS   00:58 UTC principal (escalation by phone and SMS).   HINTS OPENED: 0\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "And who we called, and how many hints were opened: none."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -498,7 +614,7 @@
    "chapter": "Wrap-up"
   },
   {
-   "say": "That's a night shift. Twelve alerts with no severities, and you found the five that were one intrusion: a fake support call, a remote access tool, a renamed copy tool, a blocked first try and a quiet switch to a service the client trusts. You scoped it with search, confirmed it on the host and the wire, escalated once with the ask first, and left a rule that fires before the next copy starts. Next, in Incident response, we take a ransomware night from custody to the boardroom. Thank you for watching."
+   "say": "That's a night shift. Twelve alerts with no severities, and you found the five that were one intrusion. A fake support call, a remote access tool and a renamed copy tool. A blocked first try, and a quiet switch to a service the client trusts. You scoped it with search, confirmed it on the host and the wire, and escalated once, with the ask first. And you left a rule that fires before the next copy starts. Next, in Incident response, we take a ransomware night from custody to the boardroom. Thank you for watching."
   },
   {
    "wait": 2

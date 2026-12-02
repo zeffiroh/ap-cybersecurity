@@ -56,6 +56,7 @@
     });
     var init = F.saved || F.st;
     if (Array.isArray(init.custody)) custody = init.custody.slice();
+    function logged() { return custody.map(function (c) { return c.file; }).filter(function (f, i, a) { return a.indexOf(f) === i; }); }
     function keep() { F.remember({ file: cur, custody: custody }); }
     function show() {
       if (!bytes) return;
@@ -104,7 +105,7 @@
         var msg = "Hashed " + cur + ".";
         if (F.answer && F.answer.sha256) msg += F.answer.sha256 === h[2] ? " Same SHA-256 as the recorded hash: the file hasn't changed." : " Different from the recorded SHA-256: this isn't the same file, or it changed.";
         F.msg(msg);
-        F.ready({ file: cur, sha256: h[2], n: custody.length, custody: custody, blank: ["sha256"] }, "Hashes: SHA-256 of " + cur + " is " + h[2]);
+        F.ready({ file: cur, sha256: h[2], n: custody.length, custody: custody, logged: logged(), blank: ["sha256"] }, "Hashes: SHA-256 of " + cur + " is " + h[2]);
       });
     });
     F.r("log").addEventListener("click", function () {
@@ -114,7 +115,7 @@
       F.r("cnote").value = "";
       clist();
       keep();
-      F.ready({ file: cur, sha256: hashes.sha256, n: custody.length, custody: custody, blank: ["sha256"] }, "Chain of custody: " + custody.length + " entries for " + cur);
+      F.ready({ file: cur, sha256: hashes.sha256, n: custody.length, custody: custody, logged: logged(), blank: ["sha256"] }, "Chain of custody: " + custody.length + " entries for " + cur);
     });
     F.r("dl").addEventListener("click", function () {
       K.download("chain-of-custody.csv", "time_utc,action,file,sha256,by,note\n" + custody.map(function (c) {

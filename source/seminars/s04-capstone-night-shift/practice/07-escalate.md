@@ -1,0 +1,12 @@
+## 7. Escalate
+
+One escalation for the whole intrusion. The studio's partner reads it on a phone at midnight Dubai time.
+
+- [ ] The ask first, with a time in UTC and in Dubai time
+- [ ] Severity, and why it is higher than the alerts said
+- [ ] Know / don't know (how did they have her password?)
+- [ ] What you have and haven't changed
+
+```tool report
+{"tpl": "escalation", "title": "Escalation: r.haddad's mailbox taken over through MFA push spam", "text": "# Escalation: r.haddad's mailbox taken over through MFA push spam\n\n## The ask\n\nPlease approve, by 21:00 UTC (01:00 Dubai), that IT signs r.haddad out everywhere, resets her password, removes the DocuView Pro app consent and deletes the inbox rule \"..\". Please phone Rania Haddad to tell her, and warn the Marina Tower client not to act on any bank change sent from her address.\n\n## Severity and why\n\nHigh, although each alert was Low: someone outside has her mailbox and files now, an app keeps reading mail even after a password reset, and client bank details and a fee proposal were downloaded.\n\n## What we know\n\n- 19:38 to 19:49 UTC: seven MFA pushes for r.haddad from 198.51.100.212 (Bucharest) were denied; the password was already correct (signins.csv, AL-9104).\n- 19:53:41 UTC (23:53 Dubai): the eighth push was approved.\n- 19:58:30 UTC: inbox rule \"..\" forwards mail with invoice, payment, transfer or bank to rh.archive@mailbox-keep.example, marks it read and hides it in RSS Subscriptions (mailaudit.jsonl, AL-9106).\n- 20:02:15 UTC: she was made to consent to DocuView Pro (unverified publisher; Mail.Read, Mail.Send, Files.Read.All, offline_access) (AL-9107).\n- 20:06 to 20:26 UTC: the app read 350 mail items from 203.0.113.177; 20:31 to 20:34 it downloaded 6 Marina Tower files, including Client_Bank_Details.pdf.\n\n## What we don't know\n\n- How the attacker had her password (the VPN spray at 17:40 failed for her).\n- Whether any mail was sent with Mail.Send.\n- Whether she approved the push on purpose to stop the alerts.\n\n## Impact so far\n\nOne user, r.haddad. Mail and project files for the Marina Tower competition, including a client's bank details. No other account signed in from 198.51.100.212.\n\n## What I've done\n\nNothing changed in the tenant. Watch list: 198.51.100.212, 203.0.113.177, docuview-sync.example, mailbox-keep.example.\n\n## Evidence\n\nalerts-night.json, signins.csv, mailaudit.jsonl, changes.csv and intel.json are saved in the shift folder with SHA-256 hashes.\n", "n": 7, "blank": ["text"]}
+```

@@ -1,0 +1,200 @@
+{
+ "program": "firewall",
+ "title": "Saffron Mart: tills that talk to anyone, an open camera and a guest Wi-Fi with keys",
+ "level": "Beginner",
+ "org": "Saffron Mart, a supermarket in Ahmedabad, 5 networks behind one store firewall",
+ "intro": "Wednesday 25 November. The card-payment provider wants proof that Saffron Mart's tills are kept apart before it renews. The firewall still runs the shop-fitter's rules from 2024, and one morning of connections shows a till calling a stranger every 5 minutes, outsiders on the CCTV recorder and a guest phone on the stock database. Rewrite the rules so each network gets only what it needs, without breaking card payments or the server's clock.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to look and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the rules check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Firewall and segmentation on the bench",
+   "walk": "Press Open the Firewall and segmentation at the top of this window. It loads the shop-fitter's rules from firewall-rules.txt and tests every connection in conn.csv against them straight away. Read README.txt in the Evidence list below: it says what each network really needs.",
+   "task": "Open Firewall and segmentation on Saffron Mart's files and read the change request (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "today",
+   "title": "What today's rules let through",
+   "walk": "The note at the top right says how many distinct flows conn.csv holds. The message under the buttons says how many of them the rules allow. In the Zone to zone table, red cells are zone pairs where a rule allows every port.",
+   "task": "Count the distinct flows and how many the shop-fitter's rules allow.",
+   "hint": "A flow is one source, destination, port and protocol; Seen counts how often it happened. 'default deny' only catches what no rule above it allowed.",
+   "ask": [
+    {
+     "q": "How many distinct flows are in conn.csv?",
+     "h": [
+      "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+      "f2ce341fdaa67727bbdc88e3f7f19dc539943e346f6c2bac497fa1c89c0ca128"
+     ]
+    },
+    {
+     "q": "How many of them do the shop-fitter's rules allow?",
+     "h": [
+      "c463967e5708cab7f980855e14042ddbcfd1c3556d520ad4dacdfb4a115c67a5",
+      "e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "till",
+   "title": "The till that calls a stranger",
+   "walk": "In the flow table, find the row to 203.0.113.66. Read Source, Port and Seen, and the Rule column: it names the line that let it through.",
+   "task": "Find the till calling 203.0.113.66, the port, and the rule line that allows it.",
+   "hint": "Port 4444 is the default port of a well-known remote-control tool attackers use. A till only needs the database and the card gateway.",
+   "ask": [
+    {
+     "q": "Which till address calls 203.0.113.66?",
+     "h": [
+      "08047b51d30a68adbad7b129734d7c0b1d7acc4e1de00ac989442e6f67a56b6a",
+      "22990974958de92497238ecb349fb570e1dd4d77c1be952351e5d21faa79af50"
+     ]
+    },
+    {
+     "q": "On which port?",
+     "h": [
+      "6eb7e41f9ca5f32cd48c13b52429b4fc17cd648f010673d8cda4f6ff362cb474",
+      "79f06f8fde333461739f220090a23cb2a79f6d714bee100d0e4b4af249294619"
+     ]
+    },
+    {
+     "q": "Which rule line allows it?",
+     "h": [
+      "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+      "91d75b1f9a59f5d3389fba1d491bf6617511fa9b3bbf47413f2270f285bd2458"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "guest",
+   "title": "Guests and outsiders where they shouldn't be",
+   "walk": "Find the rows whose Source zone is guest and whose Destination zone is servers or tills. Then find the rows whose Source zone is internet: where do they go? Read the Rule column of each.",
+   "task": "Find the guest phone that reached the stock database, and the rule lines that let guests and the internet in.",
+   "hint": "'allow any guest -> any' means every protocol, every port, to every network. Published camera ports are found by internet-wide scanners within hours.",
+   "ask": [
+    {
+     "q": "Which guest address reached the database on store01?",
+     "h": [
+      "f631e1608d3de4a18dc64a584179f804caa62f464f572e5a71a4808a6a336ac5"
+     ]
+    },
+    {
+     "q": "Which rule line lets guests reach everything?",
+     "h": [
+      "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+      "aed781d8d3ee7e566759e263e433a850ffc7520baf2341b2c8298e5726b855b3"
+     ]
+    },
+    {
+     "q": "Which rule line lets the internet reach the CCTV recorder?",
+     "h": [
+      "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
+      "c483f984edf0a1354877722ba5dfe96404e7d554beb9ae1bd694e24b19fefeca"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Two odd-looking flows that must keep working",
+   "walk": "Find the tills' flows to an internet address on port 443: README.txt says what that address is. Then find the udp flow from store01 to 192.0.2.123 on port 123, and read its Result: the shop-fitter's rules already block it.",
+   "task": "Find the address the tills must keep reaching on the internet, and the needed flow that today's rules already block.",
+   "hint": "Tightening rules is easy; the skill is not breaking what the business needs. NTP (udp 123) keeps clocks right, and CERT-In's Directions require clocks synced to a trusted time source.",
+   "ask": [
+    {
+     "q": "Which internet address must the tills keep reaching on port 443?",
+     "h": [
+      "140cc81db30fc9c9e2c65d79fe98abcab9bd5e3b86e6fb77244705c51c51ff86"
+     ]
+    },
+    {
+     "q": "Which needed flow do today's rules already block? Name the service.",
+     "h": [
+      "22a9a995d8a2d128cf96647a35c996b025c3b0af6d9197cf7b401c63c1fdae8e",
+      "336074805fc853987abe6f7fe3ad97a6a6f3077a16391fec744f671a015fbd7e",
+      "359dcc8d9a08dade0c1623867aa7827068316f00e3db49ebbe7689713e89b92a",
+      "60af7c32a6a009ba81b7ebcf3ca1ce22784a8bf7b419643076d52b7788cf2374",
+      "763a19fb420ae967c94399655327d25cc94630e82ed636135acef8db487d88f4",
+      "fd6662beb9e25797d95fde3943b49da6228d5fd8d35cadc0f0945649f8e61fe1"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: each network gets only what it needs",
+  "walk": "In the Rules box, keep the six zone lines and replace the allow lines with:  allow tcp tills -> servers:5432 / allow tcp tills -> 198.51.100.20:443 / allow tcp office -> servers:5432,445 / allow tcp office -> internet:80,443 / allow tcp guest -> internet:80,443 / allow udp guest -> internet:53 / allow tcp servers -> internet:443 / allow udp servers -> internet:123  (one rule per line, without the slashes), then  default deny. Press Test the flows: 11 of 16 should be allowed, and the five bad ones (till02 to 203.0.113.66, both camera flows from the internet, both guest flows into servers and tills) denied.",
+  "task": "Rewrite the rules so that only what README.txt lists is allowed: the till to 203.0.113.66, the internet to the CCTV recorder and guests to the servers and tills are denied; card payments, the database, file shares, the web, guest DNS, the server's backup and its clock all still work. Then press Test the flows.",
+  "hint": "Write one allow line per need, the narrowest that works (one address or one zone, one protocol, only the ports listed), and end with default deny. Rules are read top to bottom and the first match wins.",
+  "done": "Segmented. Every network now reaches only what it needs. Next in a real store: take till02 off the network and reinstall it (something on it calls 203.0.113.66 every 5 minutes), check the other tills for the same program, change the CCTV recorder's password and update its firmware, block 203.0.113.66 everywhere, keep these firewall logs for 180 days, and send the payment provider the new rules and this flow test as proof.",
+  "checks": [
+   {
+    "at": "decisions",
+    "eq": {
+     "tcp 10.20.10.12 203.0.113.66:4444": "deny"
+    },
+    "why": "till02 can still call 203.0.113.66 on port 4444. Tills need only the database and the card gateway."
+   },
+   {
+    "at": "decisions",
+    "eq": {
+     "tcp 198.51.100.200 10.20.40.10:8000": "deny",
+     "tcp 203.0.113.9 10.20.40.10:554": "deny"
+    },
+    "why": "The internet can still reach the CCTV recorder. Nobody outside needs it."
+   },
+   {
+    "at": "decisions",
+    "eq": {
+     "tcp 10.20.50.31 10.20.30.5:5432": "deny",
+     "tcp 10.20.50.31 10.20.10.11:9100": "deny"
+    },
+    "why": "A guest can still reach the servers or the tills. Guests get the web and DNS only."
+   },
+   {
+    "at": "decisions",
+    "eq": {
+     "tcp 10.20.10.11 198.51.100.20:443": "allow",
+     "tcp 10.20.10.12 198.51.100.20:443": "allow",
+     "tcp 10.20.10.11 10.20.30.5:5432": "allow",
+     "tcp 10.20.10.12 10.20.30.5:5432": "allow"
+    },
+    "why": "A till can't reach the card gateway (198.51.100.20:443) or the database (store01:5432) any more. The shop can't bill."
+   },
+   {
+    "at": "decisions",
+    "eq": {
+     "udp 10.20.30.5 192.0.2.123:123": "allow",
+     "tcp 10.20.30.5 192.0.2.80:443": "allow"
+    },
+    "why": "store01 can't set its clock (udp 123 to 192.0.2.123) or send its backup (tcp 443)."
+   },
+   {
+    "at": "decisions",
+    "eq": {
+     "tcp 10.20.20.5 10.20.30.5:5432": "allow",
+     "tcp 10.20.20.5 10.20.30.5:445": "allow",
+     "tcp 10.20.20.5 192.0.2.80:443": "allow",
+     "udp 10.20.50.23 192.0.2.53:53": "allow",
+     "tcp 10.20.50.23 192.0.2.80:443": "allow"
+    },
+    "why": "The office or the guest Wi-Fi lost something it needs: the office's database, file shares and web, or the guests' web and DNS."
+   }
+  ]
+ },
+ "id": "firewall-saffron",
+ "files": [
+  "README.txt",
+  "conn.csv",
+  "firewall-rules.txt"
+ ]
+}

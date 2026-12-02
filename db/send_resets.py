@@ -5,6 +5,8 @@ from email.message import EmailMessage
 
 import psycopg
 
+from sql import url
+
 from address import CONTACT_EMAIL, SITE_URL as SITE
 
 COURSE = "Aayat-AP-Prep"
@@ -27,7 +29,7 @@ def main():
     if not os.environ.get("SMTP_PASSWORD"):
         print("no SMTP_PASSWORD; reset emails not sent")
         return
-    with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+    with psycopg.connect(url()) as db:
         due = db.execute("select email, code from reset_codes "
                          "where sent_at is null and expires_at > now() order by created_at").fetchall()
         if not due:

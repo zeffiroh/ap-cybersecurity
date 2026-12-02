@@ -1,5 +1,20 @@
 set check_function_bodies = off;
 
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'anonymous') then
+    create role anonymous nologin;
+  end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then
+    create role authenticated nologin;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'anon') and not pg_has_role('anon', 'anonymous', 'member') then
+    grant anonymous to anon;
+  end if;
+end $$;
+
+create schema if not exists extensions;
+
 create table if not exists submissions (
   id          bigint generated always as identity primary key,
   ts          timestamptz not null default now(),
@@ -390,21 +405,21 @@ returns text language sql stable as $$
 $$;
 
 create or replace function _me()
-returns text language sql stable security definer set search_path = public, pg_temp as $$
+returns text language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select s.email from sessions s
    where _header('x-session') <> '' and s.token_hash = _sha(_header('x-session'))
      and s.created_at > now() - interval '365 days'
 $$;
 
 create or replace function _teacher()
-returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+returns boolean language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select (_header('x-teacher-key') <> ''
           and exists (select 1 from teacher_keys where hash = _sha(_header('x-teacher-key'))))
       or exists (select 1 from teacher_emails where email = _me())
 $$;
 
 create or replace function _need_me(p_email text)
-returns void language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns void language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   if not _teacher() and _me() is distinct from lower(trim(coalesce(p_email, ''))) then
     raise exception 'sign in required';
@@ -412,7 +427,7 @@ begin
 end $$;
 
 create or replace function _need_teacher()
-returns void language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns void language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   if not _teacher() then
     raise exception 'teacher key required';
@@ -432,7 +447,7 @@ returns text language sql immutable as $$
 $$;
 
 create or replace function _new_session(e text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   tok text := encode(gen_random_bytes(32), 'hex');
 begin
@@ -442,7 +457,7 @@ begin
 end $$;
 
 create or replace function api_sign_in(p_email text, p_password text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
   a accounts;
@@ -467,7 +482,7 @@ begin
 end $$;
 
 create or replace function api_sign_up(p_email text, p_password text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
   bad text := _password_problem(p_password);
@@ -488,14 +503,14 @@ begin
 end $$;
 
 create or replace function api_sign_out()
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   delete from sessions where _header('x-session') <> '' and token_hash = _sha(_header('x-session'));
   return jsonb_build_object('ok', true);
 end $$;
 
 create or replace function api_change_password(p_new text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   bad text := _password_problem(p_new);
@@ -513,7 +528,7 @@ begin
 end $$;
 
 create or replace function api_forgot_password(p_email text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
 begin
@@ -529,7 +544,7 @@ begin
 end $$;
 
 create or replace function api_reset_password(p_email text, p_code text, p_new text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
   r reset_codes;
@@ -556,7 +571,7 @@ begin
 end $$;
 
 create or replace function api_submit(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_email text := lower(trim(_clean(p->>'email', 254)));
   v_max   numeric := least(greatest(_num(p->'maxPoints'), 0), 100);
@@ -588,7 +603,7 @@ begin
 end $$;
 
 create or replace function api_grade_submission(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_email text := lower(trim(_clean(p->>'email', 254)));
   prior   submissions;
@@ -616,7 +631,7 @@ begin
 end $$;
 
 create or replace function api_page_view(p_unit text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   if coalesce(p_unit, '') !~ '^[a-z0-9\-]{1,40}$' then
     return jsonb_build_object('ok', false, 'error', 'bad unit_id');
@@ -628,7 +643,7 @@ begin
 end $$;
 
 create or replace function api_unlock(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p->>'email', '')));
 begin
@@ -647,7 +662,7 @@ begin
 end $$;
 
 create or replace function api_redeem_code(p_email text, p_code text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
   c text := upper(trim(coalesce(p_code, '')));
@@ -685,7 +700,7 @@ begin
 end $$;
 
 create or replace function api_save_engine_session(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id text := p->>'id';
 begin
@@ -714,7 +729,7 @@ begin
 end $$;
 
 create or replace function api_track(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_email text := lower(trim(_clean(p->>'email', 254)));
   v_kind  text := coalesce(p->>'kind', '');
@@ -749,7 +764,7 @@ begin
 end $$;
 
 create or replace function _progress(p_email text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   with latest as (
     select distinct on (email, topic_id, item_id) * from submissions
      where status <> 'pending' and (p_email is null or email = p_email)
@@ -794,7 +809,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_student_progress(p_email text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_me(p_email);
   select coalesce(_progress(lower(trim(coalesce(p_email, '')))) -> lower(trim(coalesce(p_email, ''))),
                   '{"work": [], "tests": {}, "hw": {}, "seen": []}'::jsonb)
@@ -805,13 +820,13 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_class_progress()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   select jsonb_build_object('students', _progress(null), 'generatedAt', _iso(now()))
 $$;
 
 create or replace function api_student_report(p_email text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_me(p_email);
   with mine as (
     select * from submissions where email = lower(trim(coalesce(p_email, '')))
@@ -854,7 +869,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_class_report()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   with latest as (
     select distinct on (email, topic_id, item_id) * from submissions
@@ -884,7 +899,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_ad_metrics()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   with cutoff as (select (now() at time zone 'UTC')::date - 30 as d)
   select jsonb_build_object(
     'ok', true,
@@ -901,7 +916,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_unlock_status(p_email text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('ok', true, 'unlocked', exists (
     select 1 from unlocks where email = lower(trim(coalesce(p_email, ''))) and not revoked
     union all
@@ -910,7 +925,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_pay_info()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('ok', true,
     'minAmount', coalesce((select value::bigint from settings where key = 'min_amount' and value ~ '^[0-9]+$'), 0),
     'free', coalesce((select value from settings where key = 'free_unlock'), 'on') = 'on'
@@ -918,7 +933,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_ledger(p_key text)
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   if not exists (select 1 from ledger_keys
                   where hash = encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex')) then
@@ -958,18 +973,18 @@ begin
 end $$;
 
 create or replace function api_engine_sessions()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   select coalesce(jsonb_agg(data order by created_at desc), '[]'::jsonb) from engine_sessions
 $$;
 
 create or replace function api_whoami()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('ok', true, 'email', _me(), 'teacher', _teacher())
 $$;
 
 create or replace function api_teacher_students()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   with people as (
     select email from accounts union select email from unlocks union select email from labs_access
@@ -1010,7 +1025,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_teacher_add_student(p_email text, p_unlock boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
 begin
@@ -1027,7 +1042,7 @@ begin
 end $$;
 
 create or replace function api_teacher_reset_password(p_email text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
 begin
@@ -1047,7 +1062,7 @@ begin
 end $$;
 
 create or replace function api_teacher_set_unlock(p_email text, p_on boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
 begin
@@ -1066,7 +1081,7 @@ begin
 end $$;
 
 create or replace function api_teacher_remove_student(p_email text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
 begin
@@ -1085,7 +1100,7 @@ begin
 end $$;
 
 create or replace function api_teacher_make_code(p_note text, p_uses integer)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   abc text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   c text := 'CLASS-';
@@ -1102,7 +1117,7 @@ begin
 end $$;
 
 create or replace function api_teacher_end_code(p_code text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   update unlock_codes set uses_left = 0 where code = upper(trim(coalesce(p_code, '')));
@@ -1110,7 +1125,7 @@ begin
 end $$;
 
 create or replace function api_teacher_dashboard()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   with days as (
     select generate_series(current_date - 29, current_date, interval '1 day')::date as day
@@ -1150,7 +1165,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_teacher_live(p_topic text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   select jsonb_build_object(
     'online', coalesce((select jsonb_agg(jsonb_build_object('email', email, 'kind', kind, 'ref', ref,
@@ -1171,13 +1186,13 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_teacher_get_schedule()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   select coalesce((select value::jsonb from settings where key = 'schedule'), '{}'::jsonb)
 $$;
 
 create or replace function api_teacher_set_schedule(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   if jsonb_typeof(p) <> 'object' or length(p::text) > 20000 then
@@ -1189,23 +1204,23 @@ begin
 end $$;
 
 create or replace function _my_groups()
-returns setof bigint language sql stable security definer set search_path = public, pg_temp as $$
+returns setof bigint language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select group_id from group_members where email = _me()
 $$;
 
 create or replace function _has_videos(e text)
-returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+returns boolean language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _has_labs(e)
 $$;
 
 create or replace function _assignment_json(a assignments)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('id', a.id, 'group', a.group_id, 'kind', a.kind, 'ref', a.ref, 'title', a.title,
                             'href', a.href, 'due', _iso(a.due_at), 'note', a.note, 'created', _iso(a.created_at))
 $$;
 
 create or replace function _done(a assignments, e text)
-returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+returns boolean language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select case a.kind
     when 'adaptive' then exists (select 1 from engine_sessions s where s.email = e and s.unit = a.ref
                                     and s.updated_at >= a.created_at)
@@ -1218,7 +1233,7 @@ returns boolean language sql stable security definer set search_path = public, p
 $$;
 
 create or replace function api_teacher_groups()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   select jsonb_build_object(
     'groups', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'schedule', g.schedule,
@@ -1229,7 +1244,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_teacher_save_group(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id   bigint := nullif(p->>'id', '')::bigint;
   v_name text := _clean(trim(coalesce(p->>'name', '')), 80);
@@ -1259,7 +1274,7 @@ begin
 end $$;
 
 create or replace function api_teacher_delete_group(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   delete from class_groups where id = p_id;
@@ -1267,7 +1282,7 @@ begin
 end $$;
 
 create or replace function api_teacher_set_members(p_id bigint, p_emails text[], p_add boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   if not exists (select 1 from class_groups where id = p_id) then
@@ -1284,7 +1299,7 @@ begin
 end $$;
 
 create or replace function api_teacher_assignments()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   select coalesce(jsonb_agg(_assignment_json(a) || jsonb_build_object(
            'students', (select count(*) from (select email from group_members where group_id = a.group_id
@@ -1300,7 +1315,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_teacher_assign(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id bigint;
   v_due timestamptz;
@@ -1323,7 +1338,7 @@ begin
 end $$;
 
 create or replace function api_teacher_unassign(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   delete from assignments where id = p_id;
@@ -1331,7 +1346,7 @@ begin
 end $$;
 
 create or replace function api_teacher_videos()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return jsonb_build_object(
@@ -1344,7 +1359,7 @@ begin
 end $$;
 
 create or replace function api_teacher_save_video(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id bigint := nullif(p->>'id', '')::bigint;
   v_yt text := coalesce(p->>'youtube', '');
@@ -1377,7 +1392,7 @@ begin
 end $$;
 
 create or replace function api_teacher_delete_video(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   delete from assignments where kind = 'video' and ref = 'v' || p_id;
@@ -1386,20 +1401,20 @@ begin
 end $$;
 
 create or replace function api_teacher_set_video_access(p_email text, p_on boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   return api_teacher_give(p_email, 'labs', case when coalesce(p_on, false) then 1 else 0 end);
 end $$;
 
 create or replace function _seat_ok(c live_classes, e text)
-returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+returns boolean language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select exists (select 1 from teacher_emails where email = e)
       or exists (select 1 from class_seats s where s.class_id = c.id and s.email = e
                    and (_class_cost(c) = 0 or s.paid))
 $$;
 
 create or replace function _class_json(c live_classes, e text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('id', c.id, 'code', 'C' || c.id, 'title', c.title, 'topic', c.topic_id, 'note', c.note,
     'starts', _iso(c.starts_at), 'minutes', c.minutes, 'mode', c.mode, 'tickets', _class_cost(c), 'cost', c.tickets,
     'capacity', c.capacity, 'status', c.status,
@@ -1424,7 +1439,7 @@ returns text language sql immutable as $$
 $$;
 
 create or replace function _attendance(c live_classes, e text)
-returns text language sql stable security definer set search_path = public, pg_temp as $$
+returns text language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce(nullif(a.status, ''),
                   case when a.checked_in_at is not null then 'present'
                        when a.joined_at is not null then 'joined'
@@ -1434,7 +1449,7 @@ returns text language sql stable security definer set search_path = public, pg_t
 $$;
 
 create or replace function api_class_join(p_id bigint, p_team boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   c live_classes;
@@ -1456,7 +1471,7 @@ begin
 end $$;
 
 create or replace function api_class_checkin(p_id bigint, p_code text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   c live_classes;
@@ -1477,7 +1492,7 @@ begin
 end $$;
 
 create or replace function api_teacher_open_checkin(p_id bigint, p_minutes integer)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v text := lpad(((get_byte(gen_random_bytes(2), 0) * 256 + get_byte(gen_random_bytes(2), 1)) % 10000)::text, 4, '0');
 begin
@@ -1491,7 +1506,7 @@ begin
 end $$;
 
 create or replace function api_teacher_set_attendance(p_id bigint, p_email text, p_status text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   if coalesce(p_status, '') not in ('', 'present', 'late', 'absent', 'excused') then
@@ -1503,7 +1518,7 @@ begin
 end $$;
 
 create or replace function api_teacher_breakouts(p_id bigint, p_teams jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   if jsonb_typeof(coalesce(p_teams, '[]'::jsonb)) <> 'array' then
@@ -1519,7 +1534,7 @@ begin
 end $$;
 
 create or replace function api_classes()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object(
     'me', _me(),
     'tickets', coalesce(_tickets(_me()), 0),
@@ -1534,7 +1549,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_join_class(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   c live_classes;
@@ -1570,7 +1585,7 @@ begin
 end $$;
 
 create or replace function api_leave_class(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   c live_classes;
@@ -1594,7 +1609,7 @@ begin
 end $$;
 
 create or replace function api_request_class(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_slot timestamptz;
 begin
@@ -1618,7 +1633,7 @@ begin
 end $$;
 
 create or replace function api_availability()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare
   a jsonb := coalesce((select value::jsonb from settings where key = 'availability'), '{}'::jsonb);
   tz text := coalesce(nullif(a->>'tz', ''), 'Asia/Kolkata');
@@ -1644,7 +1659,7 @@ begin
 end $$;
 
 create or replace function api_teacher_set_availability(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   if jsonb_typeof(p) <> 'object' or length(p::text) > 8000 then
@@ -1656,14 +1671,14 @@ begin
 end $$;
 
 create or replace function api_teacher_checklist_get()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return coalesce((select value::jsonb from settings where key = 'yt_checklist'), '{}'::jsonb);
 end $$;
 
 create or replace function api_teacher_checklist_set(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   if jsonb_typeof(p) <> 'object' or length(p::text) > 60000 then
@@ -1675,7 +1690,7 @@ begin
 end $$;
 
 create or replace function _space_ok(p_space text, e text)
-returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+returns boolean language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select e is not null and (
     exists (select 1 from teacher_emails where email = e)
     or (p_space = 'all' and exists (select 1 from accounts where email = e))
@@ -1683,14 +1698,14 @@ returns boolean language sql stable security definer set search_path = public, p
 $$;
 
 create or replace function _who(e text)
-returns text language sql stable security definer set search_path = public, pg_temp as $$
+returns text language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select case when _teacher() then e
               when exists (select 1 from teacher_emails where email = e) then 'Teacher'
               else split_part(e, '@', 1) end
 $$;
 
 create or replace function api_spaces()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('me', _me(), 'teacher', _teacher(),
     'spaces', case when _me() is null and not _teacher() then '[]'::jsonb else
       jsonb_build_array(jsonb_build_object('space', 'all', 'name', 'Everyone', 'kind', 'all', 'about', 'The whole course.',
@@ -1707,7 +1722,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_group_join(p_id bigint, p_join boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   if _me() is null then
     return jsonb_build_object('ok', false, 'error', 'Sign in first.');
@@ -1724,7 +1739,7 @@ begin
 end $$;
 
 create or replace function api_forum_threads(p_space text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select case when not (_teacher() or _space_ok(p_space, _me()))
     then jsonb_build_object('ok', false, 'error', 'Join this space to read it.')
     else jsonb_build_object('ok', true, 'threads', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title,
@@ -1734,7 +1749,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_forum_thread(p_id bigint)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select case when t.id is null or not (_teacher() or _space_ok(t.space, _me()))
     then jsonb_build_object('ok', false, 'error', 'Not found.')
     else jsonb_build_object('ok', true, 'thread', jsonb_build_object('id', t.id, 'space', t.space, 'title', t.title, 'body', t.body,
@@ -1745,7 +1760,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_forum_post(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := coalesce(_me(), '');
   t forum_threads;
@@ -1785,7 +1800,7 @@ begin
 end $$;
 
 create or replace function api_forum_moderate(p_kind text, p_id bigint, p_action text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   if p_kind = 'post' then
     update forum_posts set deleted = true where id = p_id and p_action = 'delete' and (email = _me() or _teacher());
@@ -1801,7 +1816,7 @@ begin
 end $$;
 
 create or replace function api_shared_get(p_space text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select case when not (_teacher() or _space_ok(p_space, _me())) then jsonb_build_object('ok', false, 'error', 'Join this space to open its notebook.')
     else jsonb_build_object('ok', true, 'data', coalesce(n.data, '{}'::jsonb), 'version', coalesce(n.version, 0),
       'by', case when n.updated_by <> '' then _who(n.updated_by) end, 'updated', _iso(n.updated_at),
@@ -1810,7 +1825,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_shared_push(p_space text, p_update text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v bigint;
   e text := coalesce(_me(), '');
@@ -1826,7 +1841,7 @@ begin
 end $$;
 
 create or replace function api_shared_pull(p_space text, p_after bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := coalesce(_me(), '');
 begin
@@ -1848,7 +1863,7 @@ begin
 end $$;
 
 create or replace function api_shared_compact(p_space text, p_state text, p_upto bigint, p_data jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := coalesce(_me(), '');
 begin
@@ -1867,7 +1882,7 @@ begin
 end $$;
 
 create or replace function api_shared_save(p_space text, p_data jsonb, p_version integer)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v integer;
   e text := coalesce(_me(), '');
@@ -1889,7 +1904,7 @@ begin
 end $$;
 
 create or replace function api_lesson_video(p_atom text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('pass', coalesce(_has_videos(_me()), false), 'videos',
     coalesce((select jsonb_agg(jsonb_build_object('id', v.id, 'title', v.title, 'note', v.note, 'free', v.free,
                'youtube', case when v.free or _has_videos(_me()) then v.youtube end) order by v.created_at)
@@ -1897,13 +1912,13 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_notebook_get(p_ref text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce((select data || jsonb_build_object('updated', _iso(updated_at)) from notebooks
                     where email = _me() and ref = left(coalesce(p_ref, ''), 60)), '{}'::jsonb)
 $$;
 
 create or replace function api_notebook_save(p_ref text, p_data jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   if _me() is null then
     return jsonb_build_object('ok', false, 'error', 'Sign in to save your notebook.');
@@ -1917,14 +1932,14 @@ begin
 end $$;
 
 create or replace function api_notebook_list()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('ref', ref, 'title', data->>'title', 'updated', _iso(updated_at))
                             order by updated_at desc), '[]'::jsonb)
     from notebooks where email = _me()
 $$;
 
 create or replace function api_teacher_classes()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _need_teacher();
   select jsonb_build_object(
     'classes', coalesce((select jsonb_agg(_class_json(c, null) || jsonb_build_object('meet', c.meet_url, 'recording', c.recording,
@@ -1946,7 +1961,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_teacher_save_class(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id bigint := nullif(p->>'id', '')::bigint;
   v_start timestamptz;
@@ -1995,7 +2010,7 @@ begin
 end $$;
 
 create or replace function api_teacher_delete_class(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   perform _refund_class(p_id, null);
@@ -2005,7 +2020,7 @@ begin
 end $$;
 
 create or replace function api_teacher_set_seat(p_id bigint, p_email text, p_state text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
 begin
@@ -2024,7 +2039,7 @@ begin
 end $$;
 
 create or replace function api_teacher_answer_request(p_id bigint, p_status text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   update class_requests set status = case when p_status in ('declined', 'open') then p_status else status end where id = p_id;
@@ -2032,7 +2047,7 @@ begin
 end $$;
 
 create or replace function api_my_feed()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object(
     'me', _me(),
     'groups', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'schedule', g.schedule) order by g.name)
@@ -2098,14 +2113,14 @@ returns text language sql immutable as $$
 $$;
 
 create or replace function _ctf_space(p_space text)
-returns text language sql stable security definer set search_path = public, pg_temp as $$
+returns text language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select case when coalesce(p_space, 'all') = 'all' then 'all'
               when _teacher() or _space_ok(p_space, _me()) then p_space
               else 'all' end
 $$;
 
 create or replace function _ctf_scores(p_space text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('name', _who(x.email), 'me', x.email = _me(), 'score', x.score,
                                                'solved', x.solved, 'last', _iso(x.last)) order by x.score desc, x.last), '[]'::jsonb)
     from (select s.email, sum(c.points) as score, count(*) as solved, max(s.solved_at) as last
@@ -2118,7 +2133,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_ctf_board(p_space text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('ok', true, 'me', _me(), 'teacher', _teacher(), 'space', _ctf_space(p_space),
     'spaces', jsonb_build_array(jsonb_build_object('space', 'all', 'name', 'Everyone'))
       || coalesce((select jsonb_agg(jsonb_build_object('space', 'g' || g.id, 'name', g.name, 'kind', g.kind) order by g.kind, g.name)
@@ -2134,7 +2149,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_ctf_submit(p_id text, p_flag text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   c ctf_challenges;
@@ -2161,7 +2176,7 @@ begin
 end $$;
 
 create or replace function api_teacher_ctf()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return jsonb_build_object('ok', true,
@@ -2176,7 +2191,7 @@ begin
 end $$;
 
 create or replace function api_teacher_ctf_save(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id text := nullif(trim(coalesce(p->>'id', '')), '');
   v_flag text := trim(coalesce(p->>'flag', ''));
@@ -2211,7 +2226,7 @@ begin
 end $$;
 
 create or replace function api_teacher_ctf_delete(p_id text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   delete from ctf_challenges where id = p_id and not builtin;
@@ -2344,19 +2359,19 @@ revoke all on labs_access, ticket_ledger, seminars, seminar_access, seminar_subs
 insert into settings (key, value) values ('seminar_sub_days', '365') on conflict (key) do nothing;
 
 create or replace function _has_labs(e text)
-returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+returns boolean language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select e is not null and (exists (select 1 from labs_access where email = e and not revoked)
       or exists (select 1 from teacher_emails where email = e))
 $$;
 
 create or replace function _ticket_days()
-returns integer language sql stable security definer set search_path = public, pg_temp as $$
+returns integer language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select case when (select value from settings where key = 'ticket_expiry_days') ~ '^[1-9][0-9]{0,4}$'
               then (select value from settings where key = 'ticket_expiry_days')::integer end
 $$;
 
 create or replace function _ticket_lots(e text)
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_days integer := _ticket_days();
   lots jsonb := '[]'::jsonb;
@@ -2386,17 +2401,17 @@ begin
 end $$;
 
 create or replace function _tickets(e text)
-returns integer language sql stable security definer set search_path = public, pg_temp as $$
+returns integer language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select greatest(coalesce((select sum((x->>'left')::integer) from jsonb_array_elements(_ticket_lots(e)) x), 0), 0)::integer
 $$;
 
 create or replace function _sub_until(e text)
-returns timestamptz language sql stable security definer set search_path = public, pg_temp as $$
+returns timestamptz language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select max(until) from seminar_subs where email = e and not revoked and until > now()
 $$;
 
 create or replace function _spend(e text, n integer, why text, r text)
-returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
+returns boolean language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   if coalesce(n, 0) <= 0 then
     return true;
@@ -2410,7 +2425,7 @@ begin
 end $$;
 
 create or replace function _refund_class(p_id bigint, p_email text)
-returns void language sql security definer set search_path = public, pg_temp as $$
+returns void language sql security definer set search_path = public, extensions, pg_temp as $$
   insert into ticket_ledger (email, delta, reason, ref)
   select email, -sum(delta), 'refund', ref from ticket_ledger
    where ref = 'class:' || p_id and (p_email is null or email = p_email)
@@ -2423,7 +2438,7 @@ returns integer language sql immutable as $$
 $$;
 
 create or replace function api_my_access()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('ok', true, 'me', _me(), 'teacher', _teacher(),
     'course', _teacher() or exists (select 1 from unlocks where email = _me() and not revoked),
     'labs', _teacher() or coalesce(_has_labs(_me()), false),
@@ -2440,7 +2455,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_teacher_make_product_code(p_note text, p_uses integer, p_product text, p_amount integer)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   abc text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   v_product text := coalesce(nullif(p_product, ''), 'course');
@@ -2466,7 +2481,7 @@ begin
 end $$;
 
 create or replace function api_teacher_give(p_email text, p_what text, p_amount integer)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := lower(trim(coalesce(p_email, '')));
   n integer := coalesce(p_amount, 0);
@@ -2501,20 +2516,20 @@ begin
 end $$;
 
 create or replace function _seminar_ok(s seminars, e text)
-returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+returns boolean language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select _teacher() or s.tickets = 0 or (e is not null and (
          exists (select 1 from seminar_access a where a.seminar_id = s.id and a.email = e)
       or exists (select 1 from seminar_subs u where u.email = e and not u.revoked and u.until > now())))
 $$;
 
 create or replace function _seminar_percent(s seminars, e text)
-returns integer language sql stable security definer set search_path = public, pg_temp as $$
+returns integer language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce((select least(100, (cardinality(p.buckets) * 100) / greatest(ceil(s.minutes * 2.0)::integer, 1))
                      from seminar_progress p where p.seminar_id = s.id and p.email = e), 0)::integer
 $$;
 
 create or replace function _seminar_json(s seminars, e text, full_detail boolean)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('id', s.id, 'title', s.title, 'summary', s.summary, 'level', s.level, 'minutes', s.minutes,
     'cover', s.cover, 'topics', s.topics, 'tickets', s.tickets, 'published', s.published, 'updated', _iso(s.updated_at),
     'chapters', case when full_detail then (select coalesce(jsonb_agg(jsonb_build_object('t', c->>'t', 'title', c->>'title')), '[]'::jsonb)
@@ -2528,14 +2543,14 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_seminars()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('ok', true, 'me', _me(), 'tickets', coalesce(_tickets(_me()), 0), 'until', _iso(_sub_until(_me())),
     'seminars', coalesce((select jsonb_agg(_seminar_json(s, _me(), false) order by s.sort, s.created_at desc)
                             from seminars s where s.published or _teacher()), '[]'::jsonb))
 $$;
 
 create or replace function api_seminar(p_id bigint)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce((select jsonb_build_object('ok', true, 'me', _me(), 'tickets', coalesce(_tickets(_me()), 0),
                      'until', _iso(_sub_until(_me())), 'seminar', _seminar_json(s, _me(), true))
                      from seminars s where s.id = p_id and (s.published or _teacher())),
@@ -2543,7 +2558,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_seminar_unlock(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   s seminars;
@@ -2567,7 +2582,7 @@ begin
 end $$;
 
 create or replace function api_teacher_seminars()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return jsonb_build_object('ok', true,
@@ -2580,7 +2595,7 @@ begin
 end $$;
 
 create or replace function api_teacher_save_seminar(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id bigint := nullif(p->>'id', '')::bigint;
 begin
@@ -2615,7 +2630,7 @@ begin
 end $$;
 
 create or replace function api_teacher_delete_seminar(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   if exists (select 1 from seminar_access where seminar_id = p_id) then
@@ -2627,7 +2642,7 @@ begin
 end $$;
 
 create or replace function api_premium_list()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('ok', true, 'me', _me(), 'labs', _teacher() or coalesce(_has_labs(_me()), false),
     'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'kind', i.kind, 'title', i.title, 'summary', i.summary,
                'unit', i.unit, 'topic', i.topic, 'tool', i.tool, 'published', i.published, 'updated', _iso(i.updated_at))
@@ -2637,7 +2652,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_premium_get(p_id bigint)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select case
     when i.id is null then jsonb_build_object('ok', false, 'error', 'Not found.')
     when not (_teacher() or coalesce(_has_labs(_me()), false)) then
@@ -2651,7 +2666,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_teacher_premium_save(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id bigint := nullif(p->>'id', '')::bigint;
   v_kind text := coalesce(nullif(p->>'kind', ''), 'lab');
@@ -2683,7 +2698,7 @@ begin
 end $$;
 
 create or replace function api_teacher_premium_delete(p_id bigint)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   delete from premium_items where id = p_id;
@@ -2691,7 +2706,7 @@ begin
 end $$;
 
 create or replace function api_set_email_pref(p_on boolean)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
 begin
@@ -2703,7 +2718,7 @@ begin
 end $$;
 
 create or replace function api_seminar_progress(p_id bigint, p_seconds integer)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   s seminars;
@@ -2735,7 +2750,7 @@ begin
 end $$;
 
 create or replace function api_seminar_certificate(p_id bigint, p_name text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   e text := _me();
   s seminars;
@@ -2762,7 +2777,7 @@ begin
 end $$;
 
 create or replace function api_certificate(p_id text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce((select jsonb_build_object('ok', true, 'id', c.id, 'name', c.name, 'title', c.title, 'minutes', c.minutes,
                      'issued', _iso(c.issued_at), 'mine', c.email = _me(),
                      'chapters', coalesce((select jsonb_agg(jsonb_build_object('t', x->>'t', 'title', x->>'title', 'd', coalesce(x->>'d', ''))) from seminars s, jsonb_array_elements(s.chapters) x where s.id = c.seminar_id), '[]'::jsonb),
@@ -2772,13 +2787,13 @@ returns jsonb language sql stable security definer set search_path = public, pg_
 $$;
 
 create or replace function api_my_certificates()
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce((select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'issued', _iso(issued_at)) order by issued_at desc)
                      from certificates where email = _me()), '[]'::jsonb)
 $$;
 
 create or replace function api_teacher_reports(p_months integer)
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare
   m integer := least(greatest(coalesce(p_months, 6), 1), 24);
   since timestamptz;
@@ -2903,7 +2918,7 @@ alter table notebook_handins enable row level security;
 revoke all on notebook_handins from public, anonymous, authenticated;
 
 create or replace function api_handin(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   if _me() is null then
     return jsonb_build_object('ok', false, 'error', 'Sign in to hand in your work.');
@@ -2922,14 +2937,14 @@ begin
 end $$;
 
 create or replace function api_my_handin(p_ref text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce((select jsonb_build_object('ok', true, 'handed', _iso(h.handed_at), 'status', h.status, 'note', h.note,
            'feedback', h.feedback, 'replied', _iso(h.replied_at))
     from notebook_handins h where h.email = _me() and h.ref = left(coalesce(p_ref, ''), 60)), jsonb_build_object('ok', true))
 $$;
 
 create or replace function api_teacher_handins()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return jsonb_build_object('ok', true, 'items', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'email', h.email, 'ref', h.ref,
@@ -2938,7 +2953,7 @@ begin
 end $$;
 
 create or replace function api_teacher_handin(p_id bigint)
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return coalesce((select jsonb_build_object('ok', true, 'item', jsonb_build_object('id', h.id, 'email', h.email, 'ref', h.ref, 'title', h.title,
@@ -2947,7 +2962,7 @@ begin
 end $$;
 
 create or replace function api_teacher_handin_reply(p_id bigint, p_feedback text)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   update notebook_handins set feedback = left(coalesce(p_feedback, ''), 5000), status = 'replied', replied_at = now(), student_notified_at = null where id = p_id;
@@ -2958,7 +2973,7 @@ begin
 end $$;
 
 create or replace function api_seminar_lab(p_id bigint)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('ok', true, 'access', coalesce((select s.published and _seminar_ok(s, _me()) from seminars s where s.id = p_id), false) or _teacher())
 $$;
 
@@ -2967,14 +2982,14 @@ alter table notebook_handins add column if not exists score numeric;
 alter table notebook_handins add column if not exists max_score numeric;
 
 create or replace function api_my_handin(p_ref text)
-returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select coalesce((select jsonb_build_object('ok', true, 'handed', _iso(h.handed_at), 'status', h.status, 'note', h.note,
            'feedback', h.feedback, 'replied', _iso(h.replied_at), 'rubric', h.rubric, 'score', h.score, 'max', h.max_score)
     from notebook_handins h where h.email = _me() and h.ref = left(coalesce(p_ref, ''), 60)), jsonb_build_object('ok', true))
 $$;
 
 create or replace function api_teacher_handins()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return jsonb_build_object('ok', true, 'items', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'email', h.email, 'ref', h.ref,
@@ -2983,7 +2998,7 @@ begin
 end $$;
 
 create or replace function api_teacher_handin(p_id bigint)
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return coalesce((select jsonb_build_object('ok', true, 'item', jsonb_build_object('id', h.id, 'email', h.email, 'ref', h.ref, 'title', h.title,
@@ -2993,7 +3008,7 @@ begin
 end $$;
 
 create or replace function api_teacher_handin_grade(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   v_id bigint := nullif(p->>'id', '')::bigint;
   v_rows jsonb := '[]'::jsonb;
@@ -3026,14 +3041,14 @@ begin
 end $$;
 
 create or replace function api_teacher_rubrics_get()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   return coalesce((select value::jsonb from settings where key = 'rubrics'), '{}'::jsonb);
 end $$;
 
 create or replace function api_teacher_rubrics_set(p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 begin
   perform _need_teacher();
   if jsonb_typeof(p) <> 'object' or length(p::text) > 40000 then
@@ -3045,5 +3060,205 @@ end $$;
 
 grant execute on function api_seminar_lab(bigint), api_handin(jsonb), api_my_handin(text), api_teacher_handins(), api_teacher_handin(bigint),
   api_teacher_handin_reply(bigint, text), api_teacher_handin_grade(jsonb), api_teacher_rubrics_get(), api_teacher_rubrics_set(jsonb) to anonymous, authenticated;
+
+create table if not exists _changes (
+  seq bigserial primary key,
+  ts  timestamptz not null default now(),
+  tbl text not null,
+  op  text not null,
+  row jsonb not null default '{}'::jsonb
+);
+create index if not exists _changes_ts on _changes (ts);
+
+create table if not exists _cascade (
+  key   text primary key,
+  value text not null default ''
+);
+
+alter table _changes enable row level security;
+alter table _cascade enable row level security;
+revoke all on _changes, _cascade from public, anonymous, authenticated;
+
+create or replace function _cascade_get(k text, d text default '')
+returns text language sql stable set search_path = public, extensions, pg_temp as $$
+  select coalesce((select value from _cascade where key = k), d)
+$$;
+
+create or replace function _cascade_set(k text, v text)
+returns void language sql set search_path = public, extensions, pg_temp as $$
+  insert into _cascade (key, value) values (k, coalesce(v, '')) on conflict (key) do update set value = excluded.value
+$$;
+
+create or replace function _log_change()
+returns trigger language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  r jsonb := '{}'::jsonb;
+begin
+  if current_setting('aayat.replaying', true) = 'on' then
+    return null;
+  end if;
+  if tg_level = 'ROW' then
+    if tg_op = 'DELETE' then
+      r := to_jsonb(old);
+    else
+      r := to_jsonb(new);
+    end if;
+  end if;
+  insert into _changes (tbl, op, row) values (tg_table_name, left(tg_op, 1), r);
+  return null;
+end $$;
+
+do $$
+declare
+  t text;
+begin
+  for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relkind = 'r' and c.relname not like '\_%' loop
+    execute format('drop trigger if exists _cascade_row on public.%I', t);
+    execute format('create trigger _cascade_row after insert or update or delete on public.%I for each row execute function _log_change()', t);
+    execute format('drop trigger if exists _cascade_truncate on public.%I', t);
+    execute format('create trigger _cascade_truncate after truncate on public.%I for each statement execute function _log_change()', t);
+  end loop;
+end $$;
+
+create or replace function _apply_changes(changes jsonb, mode text, log boolean)
+returns integer language plpgsql set search_path = public, extensions, pg_temp as $$
+declare
+  c jsonb;
+  rel regclass;
+  pk text;
+  pkcols name[];
+  cols text;
+  sets text;
+  ident boolean;
+  n integer := 0;
+begin
+  perform set_config('aayat.replaying', case when log then 'off' else 'on' end, true);
+  for c in select value from jsonb_array_elements(changes) loop
+    rel := to_regclass(format('public.%I', c->>'tbl'));
+    continue when rel is null;
+    if c->>'op' = 'T' then
+      if mode = 'mirror' then
+        execute format('truncate %s', rel);
+      end if;
+    else
+      select string_agg(quote_ident(a.attname), ', ' order by a.attnum), array_agg(a.attname) into pk, pkcols
+        from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+       where i.indrelid = rel and i.indisprimary;
+      if c->>'op' = 'D' then
+        if mode = 'mirror' then
+          execute format('delete from %1$s where (%2$s) = (select %2$s from jsonb_populate_record(null::%1$s, $1))', rel, pk) using c->'row';
+        end if;
+      else
+        select string_agg(quote_ident(a.attname), ', ' order by a.attnum),
+               string_agg(format('%1$I = excluded.%1$I', a.attname), ', ' order by a.attnum) filter (where a.attname <> all(pkcols)),
+               coalesce(bool_or(a.attidentity = 'a'), false)
+          into cols, sets, ident
+          from pg_attribute a
+         where a.attrelid = rel and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
+           and (c->'row') ? a.attname;
+        continue when cols is null;
+        execute format('insert into %1$s (%2$s) %3$s select %2$s from jsonb_populate_record(null::%1$s, $1) on conflict (%4$s) do %5$s',
+                       rel, cols, case when ident then 'overriding system value' else '' end, pk,
+                       case when mode = 'mirror' and sets is not null then 'update set ' || sets else 'nothing' end) using c->'row';
+      end if;
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+create or replace function _cascade_bump_sequences(gap bigint)
+returns void language plpgsql set search_path = public, extensions, pg_temp as $$
+declare
+  r record;
+  s text;
+  top bigint;
+  cur bigint;
+begin
+  for r in select c.relname, a.attname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+            where n.nspname = 'public' and c.relkind = 'r' and c.relname not like '\_%' loop
+    s := pg_get_serial_sequence(format('public.%I', r.relname), r.attname);
+    continue when s is null;
+    execute format('select coalesce(max(%I), 0) from public.%I', r.attname, r.relname) into top;
+    execute format('select last_value from %s', s) into cur;
+    perform setval(s, greatest(top, cur) + 1 + gap, false);
+  end loop;
+end $$;
+
+create or replace function _cascade_apply_role()
+returns text language plpgsql set search_path = public, extensions, pg_temp as $$
+declare
+  f regprocedure;
+  r text;
+begin
+  if _cascade_get('role', 'leader') = 'leader' then
+    return 'leader';
+  end if;
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.prokind = 'f' and p.proname like 'api\_%' and p.proname <> 'api_ping' loop
+    execute format('revoke execute on function %s from public', f);
+    foreach r in array array['anonymous', 'authenticated', 'anon'] loop
+      if exists (select 1 from pg_roles where rolname = r) then
+        execute format('revoke execute on function %s from %I', f, r);
+      end if;
+    end loop;
+  end loop;
+  return 'follower';
+end $$;
+
+create or replace function api_ping()
+returns jsonb language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object('ok', true, 'role', _cascade_get('role', 'leader'),
+                            'epoch', _cascade_get('epoch', '0')::bigint, 'leader', _cascade_get('leader', ''))
+$$;
+
+grant execute on function api_ping() to anonymous, authenticated;
+
+do $$
+declare
+  f regprocedure;
+  r text;
+begin
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.prokind = 'f' and p.proname like 'api\_%'
+              and p.proowner = current_user::text::regrole
+              and not has_function_privilege('anonymous', p.oid, 'execute') loop
+    execute format('revoke execute on function %s from public', f);
+    foreach r in array array['authenticated', 'anon'] loop
+      if exists (select 1 from pg_roles where rolname = r) then
+        execute format('revoke execute on function %s from %I', f, r);
+      end if;
+    end loop;
+  end loop;
+end $$;
+
+do $$
+declare
+  f regprocedure;
+  r text;
+begin
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.prokind = 'f' and p.proname not like 'api\_%'
+              and p.proowner = current_user::text::regrole
+              and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e') loop
+    execute format('revoke execute on function %s from public', f);
+    foreach r in array array['anonymous', 'authenticated', 'anon'] loop
+      if exists (select 1 from pg_roles where rolname = r) then
+        execute format('revoke execute on function %s from %I', f, r);
+      end if;
+    end loop;
+  end loop;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on all tables in schema public from anon, authenticated;
+    revoke all on all sequences in schema public from anon, authenticated;
+    alter default privileges in schema public revoke all on tables from anon, authenticated;
+    alter default privileges in schema public revoke all on sequences from anon, authenticated;
+    alter default privileges in schema public revoke execute on functions from anon, authenticated;
+  end if;
+end $$;
+
+select _cascade_apply_role();
 
 notify pgrst, 'reload schema';

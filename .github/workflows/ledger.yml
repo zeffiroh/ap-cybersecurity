@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "2-59/5 * * * *"
   workflow_dispatch:
+    inputs:
+      now:
+        description: "Run even if Neon is the leader and its half-hour slot has not come round"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,32 +20,49 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_URLS: ${{ secrets.DATABASE_URLS }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install "psycopg[binary]==3.2.3"
-      - run: python db/send_resets.py
+      - id: cascade
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NOW: ${{ inputs.now }}
+        run: |
+          if [ "$NOW" = "true" ]; then export CASCADE_SLOT=yes; fi
+          if [ -n "$DATABASE_URLS" ]; then
+            python db/cascade.py tick
+          elif printf '%s' "$DATABASE_URL" | grep -q 'neon\.tech' && [ "$NOW" != "true" ] && [ $(( 10#$(date -u +%M) % 30 )) -ge 6 ]; then
+            echo "go=no" >> "$GITHUB_OUTPUT"
+            echo "Skipped: Neon is only woken in the first 6 minutes of each half hour."
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - run: python db/send_resets.py
+        if: steps.cascade.outputs.go == 'yes'
+        env:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       - run: python db/send_notices.py
-        if: always()
+        if: always() && steps.cascade.outputs.go == 'yes'
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       - run: python db/sync_razorpay.py
-        if: always()
+        if: always() && steps.cascade.outputs.go == 'yes'
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
           RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
       - run: python db/sync_gumroad.py
-        if: always()
+        if: always() && steps.cascade.outputs.go == 'yes'
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GUMROAD_ACCESS_TOKEN: ${{ secrets.GUMROAD_ACCESS_TOKEN }}
+      - run: |
+          echo "The database cascade switched or lost its leader: see the cascade step above."
+          exit 1
+        if: always() && steps.cascade.outputs.alert == 'yes'

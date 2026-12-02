@@ -16,7 +16,7 @@ Step one: how the night desk works. A capstone uses every program from seminars 
 
 *After it runs:*
 
-Eight sources and 308 events. The biggest is dns.log, with 148 queries from every laptop in the office, then the firewall's session log, with 62 connections. Those two cover the whole office. The three Windows event logs and the process list come from one laptop only, acc-lt03, which tells you that someone has already pulled extra evidence from it. The alert queue and the intel feed are JSON, so the SIEM reads them too. The packet capture isn't here at all: the packet viewer reads it. Notice what this firm doesn't have: a web proxy. Laptops go straight out through the firewall, so the firewall's log is the only record of where the data went. Answer the question: dns.log.
+Eight sources and 308 events. The biggest is dns.log, with 148 queries from every laptop in the office, then the firewall's session log, with 62 connections. Those two cover the whole office. The three Windows event logs and the process list come from one laptop only, acc-lt03, which tells you that someone has already pulled extra evidence from it. The alert queue and the intel feed are JSON, so the SIEM reads them too. The packet capture isn't here at all: the packet viewer reads it. Notice what this firm doesn't have: a web proxy. Laptops go straight out through the firewall, so the firewall's log is the only record of where the data went. So the answer is: dns.log.
 
 On screen: the step text, the siem tool with the model answer.
 
@@ -26,7 +26,7 @@ Step two: start of shift. Before touching anything, hash the evidence and read t
 
 *After it runs:*
 
-Twelve alerts, and one host keeps coming up: acc-lt03, the practice manager's laptop. A download at 00:03, a remote access tool at 00:04, discovery commands at 00:09, a program written to ProgramData at 00:13 and a large upload at 00:46. The rest are spread across the office: an inbox rule, Windows Update, failed logons, an archive job, a new service, a new phone, and an unknown device on the Wi-Fi. That's my first guess: one intrusion on acc-lt03, and a lot of ordinary Thursday morning. Answer the question: twelve.
+Twelve alerts, and one host keeps coming up: acc-lt03, the practice manager's laptop. A download at 00:03, a remote access tool at 00:04, discovery commands at 00:09, a program written to ProgramData at 00:13 and a large upload at 00:46. The rest are spread across the office: an inbox rule, Windows Update, failed logons, an archive job, a new service, a new phone, and an unknown device on the Wi-Fi. That's my first guess: one intrusion on acc-lt03, and a lot of ordinary Thursday morning. So the answer is: twelve.
 
 On screen: the step text, the Linux cell.
 
@@ -36,7 +36,7 @@ Step three: work the queue. Every alert gets a disposition and a reason that poi
 
 *After it runs:*
 
-The five on acc-lt03 are escalated together: AL-8401, 8403, 8404, 8408 and 8406. Now the noise, and every one of these has a reason. AL-8402, a new inbox rule, sounds alarming, because attackers love inbox rules for hiding replies. But this one moves tax-office letters into a folder called Tax Office, and it was made in Outlook on a.nguyen's own laptop from the office's own internet address. Benign. AL-8405 is Windows Update during the patch push. AL-8407 is four typing mistakes with Caps Lock on, then a good logon from the same desk. AL-8409 is the monthly archive job, and AL-8410 a service installed during the patch window, both under change numbers. AL-8411 is a new iPhone, with MFA approved, from the office. And AL-8412, an unknown Android device on the staff Wi-Fi, gets needs more information, with a question for the office manager: did someone connect a new phone today? Answer the question: acc-lt03.
+The five on acc-lt03 are escalated together: AL-8401, 8403, 8404, 8408 and 8406. Now the noise, and every one of these has a reason. AL-8402, a new inbox rule, sounds alarming, because attackers love inbox rules for hiding replies. But this one moves tax-office letters into a folder called Tax Office, and it was made in Outlook on a.nguyen's own laptop from the office's own internet address. Benign. AL-8405 is Windows Update during the patch push. AL-8407 is four typing mistakes with Caps Lock on, then a good logon from the same desk. AL-8409 is the monthly archive job, and AL-8410 a service installed during the patch window, both under change numbers. AL-8411 is a new iPhone, with MFA approved, from the office. And AL-8412, an unknown Android device on the staff Wi-Fi, gets needs more information, with a question for the office manager: did someone connect a new phone today? So the answer is: acc-lt03.
 
 On screen: the step text, the alerts tool with the model answer.
 
@@ -46,7 +46,7 @@ Step four: scope it with search. Before you escalate, know how big it is. Which 
 
 *After it runs:*
 
-acc-lt03 sent about 2.26 gigabytes out of the office. The next highest, reception, sent about five megabytes. Everyone else sent less than one. Now storage.cloudbox.example: two hosts. Reception sent two small uploads, three and a half megabytes and just over one megabyte, which fits the intel file: reception uses that cloud storage to send files to clients. acc-lt03 sent eight uploads of around 270 megabytes each. Same site, very different story. And that's the hard lesson of tonight: the data went to a site that's on the allow list. Only one client ever asked DNS for ledgerpro-support.example: 10.40.0.23, acc-lt03. And the firewall denied two things: acc-lt01 trying an outside time server, which is policy noise, and acc-lt03 trying filedrop.example, an anonymous file-sharing site, at 00:15. The KQL version gives the same two hosts. Answer the questions: acc-lt03, two, and filedrop.example.
+acc-lt03 sent about 2.26 gigabytes out of the office. The next highest, reception, sent about five megabytes. Everyone else sent less than one. Now storage.cloudbox.example: two hosts. Reception sent two small uploads, three and a half megabytes and just over one megabyte, which fits the intel file: reception uses that cloud storage to send files to clients. acc-lt03 sent eight uploads of around 270 megabytes each. Same site, very different story. And that's the hard lesson of tonight: the data went to a site that's on the allow list. Only one client ever asked DNS for ledgerpro-support.example: 10.40.0.23, acc-lt03. And the firewall denied two things: acc-lt01 trying an outside time server, which is policy noise, and acc-lt03 trying filedrop.example, an anonymous file-sharing site, at 00:15. The KQL version gives the same two hosts. So the answers are: acc-lt03, two, and filedrop.example.
 
 On screen: the step text, the siem tool with the model answer.
 
@@ -56,7 +56,7 @@ Step five: confirm on the host and the wire. Search results are a summary, so no
 
 *After it runs:*
 
-Seventeen programs started. Follow the chain. At 00:02 Chrome opened the firm's real accounting software, app.ledgerpro.example. At 00:03 it went to ledgerpro-support.example instead, a lookalike, and at 00:04 LedgerPro_Support.exe was saved and run. Its OriginalFileName is RemoteHelper.exe: it's a remote access tool. It installed a service, started an agent, and connected to relay.remotehelper.example. From 00:09, through that agent, someone ran whoami, then net use, which lists the network drives, and then counted the PDFs in S Clients 2026, the client files on the file server. At 00:12 PowerShell downloaded a zip from a software mirror, and at 00:13 svc-sync.exe appeared in ProgramData. Filter for rclone.exe and three events match: svc-sync.exe is rclone, a free tool for copying files to cloud storage, run once to test it, once towards filedrop, which the firewall blocked, and at 00:16 towards cloudbox, with eight transfers at once. Network events show eight connections to 203.0.113.150. And in the capture, the filter on the TLS server name shows eight Client Hellos to storage.cloudbox.example: the start of eight upload streams. Answer the questions: relay.remotehelper.example, svc-sync.exe, rclone.exe, 00:16, and 203.0.113.150.
+Seventeen programs started. Follow the chain. At 00:02 Chrome opened the firm's real accounting software, app.ledgerpro.example. At 00:03 it went to ledgerpro-support.example instead, a lookalike, and at 00:04 LedgerPro_Support.exe was saved and run. Its OriginalFileName is RemoteHelper.exe: it's a remote access tool. It installed a service, started an agent, and connected to relay.remotehelper.example. From 00:09, through that agent, someone ran whoami, then net use, which lists the network drives, and then counted the PDFs in S Clients 2026, the client files on the file server. At 00:12 PowerShell downloaded a zip from a software mirror, and at 00:13 svc-sync.exe appeared in ProgramData. Filter for rclone.exe and three events match. svc-sync.exe is rclone, a free tool for copying files to cloud storage. It ran once to test itself, once towards filedrop, which the firewall blocked, and at 00:16 towards cloudbox, with eight transfers at once. Network events show eight connections to 203.0.113.150. And in the capture, the filter on the TLS server name shows eight Client Hellos to storage.cloudbox.example: the start of eight upload streams. So the answers are: relay.remotehelper.example, svc-sync.exe, rclone.exe, 00:16, and 203.0.113.150.
 
 On screen: the step text, the events, packets tools with the model answer.
 
@@ -66,7 +66,7 @@ Step six: check the indicators. Pull every indicator out of the evidence and che
 
 *After it runs:*
 
-ledgerpro-support.example is on the vendor feed as malicious: a phone scam where callers pretend to be accounting-software support, first seen on the ninth of November. So the most likely story is a phone call. j.walsh was talked into downloading a support tool. The remote-access relay is suspicious because this client doesn't use any remote access tool. The software mirror and filedrop are suspicious by category. And storage.cloudbox.example is on the client's own allow list. You can't simply block it without breaking reception's work, which is why the detection has to be about behaviour, not destination. On the heatmap: spearphishing by voice, remote access software, the three discovery techniques, ingress tool transfer for the download, masquerading for the renamed rclone, and exfiltration to cloud storage. Defang everything before it leaves your notebook. Answer the question: ledgerpro-support.example.
+ledgerpro-support.example is on the vendor feed as malicious: a phone scam where callers pretend to be accounting-software support, first seen on the ninth of November. So the most likely story is a phone call. j.walsh was talked into downloading a support tool. The remote-access relay is suspicious because this client doesn't use any remote access tool. The software mirror and filedrop are suspicious by category. And storage.cloudbox.example is on the client's own allow list. You can't simply block it without breaking reception's work, which is why the detection has to be about behaviour, not destination. On the heatmap: spearphishing by voice, remote access software, the three discovery techniques, ingress tool transfer for the download, masquerading for the renamed rclone, and exfiltration to cloud storage. Defang everything before it leaves your notebook. So the answer is: ledgerpro-support.example.
 
 On screen: the step text, the ioc tool with the model answer.
 
@@ -86,7 +86,7 @@ Step eight: leave a new detection behind. The client's upload rule, AL-8406, fir
 
 *After it runs:*
 
-The rule: a Sysmon process event where OriginalFileName is rclone.exe, but the file isn't called rclone.exe. A program built as rclone and running under another name is hiding. It matches three events, all svc-sync.exe, and nothing else on the laptop. The first match is the test run at 00:14:02. AL-8406 fired at 00:46:10. That's thirty-two minutes earlier, and two minutes before the copy started. The tuning note: some IT tools bundle rclone under their own name, so list those by path and signer if the client ever uses one, and watch the first week of hits in test mode. Answer the questions: three, and thirty-two.
+The rule: a Sysmon process event where OriginalFileName is rclone.exe, but the file isn't called rclone.exe. A program built as rclone and running under another name is hiding. It matches three events, all svc-sync.exe, and nothing else on the laptop. The first match is the test run at 00:14:02. AL-8406 fired at 00:46:10. That's thirty-two minutes earlier, and two minutes before the copy started. The tuning note: some IT tools bundle rclone under their own name, so list those by path and signer if the client ever uses one, and watch the first week of hits in test mode. So the answers are: three, and thirty-two.
 
 On screen: the step text, the sigma tool with the model answer.
 
@@ -112,7 +112,7 @@ On screen: the step text.
 
 ## Wrap-up
 
-That's the night shift. Twelve alerts with no severities, and one real intrusion: a phone call, a fake support site, a remote access tool, three discovery commands, a renamed copy tool, and two gigabytes of clients' tax files sent to a cloud storage site the firm itself allows. You scoped it with search, confirmed it on the laptop and on the wire, saw why blocking a destination wasn't enough, escalated once with the ask first, and left behind a rule that would have fired thirty-two minutes earlier, before any data moved. That's the whole SOC kit from seminars two and three, used alone, at night, for someone else's company. Next, in seminar five, Incident response, we follow an attack all the way from the first call to the boardroom. Thank you for watching.
+That's the night shift. Twelve alerts with no severities, and one real intrusion. A phone call, a fake support site and a remote access tool. Three discovery commands and a renamed copy tool. And two gigabytes of clients' tax files, sent to a cloud storage site the firm itself allows. You scoped it with search, and confirmed it on the laptop and on the wire. You saw why blocking a destination wasn't enough, and escalated once, with the ask first. And you left behind a rule that would have fired thirty-two minutes earlier, before any data moved. That's the whole SOC kit from seminars two and three, used alone, at night, for someone else's company. Next, in seminar five, Incident response, we follow an attack all the way from the first call to the boardroom. Thank you for watching.
 
 ## YouTube chapters (estimate; `python tools/teach.py demo s04-capstone-night-shift` writes the exact ones)
 
@@ -120,13 +120,13 @@ That's the night shift. Twelve alerts with no severities, and one real intrusion
 0:00 Opening
 0:58 1. How the night desk works
 2:39 2. Start of shift
-3:32 3. Work the queue
-4:58 4. Scope it with search
-6:40 5. Confirm on the host and the wire
-8:37 6. Check the indicators
-9:56 7. Escalate
-11:24 8. Leave a new detection behind
-12:39 9. Shift report
-13:47 10. Hand in
-14:23 Wrap-up
+3:33 3. Work the queue
+5:00 4. Scope it with search
+6:41 5. Confirm on the host and the wire
+8:39 6. Check the indicators
+9:59 7. Escalate
+11:27 8. Leave a new detection behind
+12:42 9. Shift report
+13:51 10. Hand in
+14:26 Wrap-up
 ```

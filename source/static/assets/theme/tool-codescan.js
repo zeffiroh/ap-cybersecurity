@@ -56,6 +56,7 @@
         SECRETS.forEach(function (s) {
           if (!s[0].test(l)) return;
           if (data && /key ID/.test(s[1])) return;
+          if (s[1] === "Password or secret in a setting" && /[:=]\s*["']?(?:os\.environ|os\.getenv|process\.env|\$\{)/.test(l)) return;
           var hist = /history|\.patch$|\.diff$/i.test(n) && /^[-+](?![-+])/.test(l);
           out.push({ file: n, line: i + 1, what: s[1], sev: s[2], text: mask(l.trim()).slice(0, 160), where: hist ? (l.charAt(0) === "-" ? "deleted, but still in Git history" : "added in Git history") : "in the current file" });
         });
@@ -108,25 +109,39 @@
     var F = K.frame(el, ctx, {
       title: "Code and config scanner", cls: "tcs-box",
       body: '<div class="tl-tabs"><button type="button" data-t="secrets" class="on">Secrets</button><button type="button" data-t="deps">Dependencies</button><button type="button" data-t="iac">Dockerfile, Kubernetes, Terraform</button></div>',
-      actions: '<button type="button" class="btn dark" data-r="go">Scan everything</button>',
+      actions: '<button type="button" class="btn dark" data-r="go">Scan everything</button><button type="button" class="btn" data-r="tsave">Save my triage</button>',
       showLabel: "Show the recorded totals",
       show: function (a) { if (a.counts) F.msg("The recorded scan found " + a.counts.secrets + " secrets, " + a.counts.deps + " vulnerable packages and " + a.counts.iac + " config problems."); },
       after: '<div class="tl-scroll" data-r="out" hidden></div>'
     });
-    var res = null, tab = "secrets";
+    var res = null, tab = "secrets", tri = {};
+    var init = F.saved || F.st;
+    if (init.tri && typeof init.tri === "object") tri = JSON.parse(JSON.stringify(init.tri));
+    function fid(x, kind) { return kind === "deps" ? x.file + "|" + x.pkg.split(" ")[0] + "|" + x.id : x.file + (x.line ? ":" + x.line : "") + "|" + x.what; }
+    function pick(x, kind) {
+      var k = fid(x, kind), t = tri[k] || {};
+      return '<td><select data-tri="' + K.esc(k) + '" aria-label="Triage"><option value="">-</option><option value="real"' + (t.v === "real" ? " selected" : "") + '>Real</option><option value="fp"' + (t.v === "fp" ? " selected" : "") + ">False positive</option></select>" +
+        '<input data-why="' + K.esc(k) + '" value="' + K.esc(t.why || "") + '" placeholder="why" size="12"></td>';
+    }
+    function all() { return res ? res.s.map(function (x) { return fid(x, "s"); }).concat(res.d.list.map(function (x) { return fid(x, "deps"); }), res.i.map(function (x) { return fid(x, "i"); })) : []; }
+    function emit() {
+      var c = { secrets: res.s.length, deps: res.d.list.length, iac: res.i.length }, ids = all();
+      F.ready({ counts: c, n: c.secrets + c.deps + c.iac, findings: ids, real: ids.filter(function (k) { return tri[k] && tri[k].v === "real"; }), fp: ids.filter(function (k) { return tri[k] && tri[k].v === "fp"; }), tri: tri, blank: [] },
+        "Code scan: " + c.secrets + " secrets, " + c.deps + " vulnerable packages, " + c.iac + " config problems");
+    }
     function sevPill(s) { return '<span class="tl-pill ' + (/critical|high/.test(s) ? "hi" : s === "medium" ? "mid" : "") + '">' + K.esc(s) + "</span>"; }
     function draw() {
       if (!res) return;
       var o = F.r("out");
       o.hidden = false;
-      if (tab === "secrets") o.innerHTML = res.s.length ? '<table class="tl-table"><tr><th>Severity</th><th>What</th><th>Where</th><th>Line (masked)</th></tr>' + res.s.map(function (x) {
-        return "<tr><td>" + sevPill(x.sev) + "</td><td>" + K.esc(x.what) + "</td><td>" + K.esc(x.file) + ":" + x.line + "<br><small>" + K.esc(x.where) + '</small></td><td class="tcs-l">' + K.esc(x.text) + "</td></tr>";
+      if (tab === "secrets") o.innerHTML = res.s.length ? '<table class="tl-table"><tr><th>Severity</th><th>What</th><th>Where</th><th>Line (masked)</th><th>Triage</th></tr>' + res.s.map(function (x) {
+        return "<tr><td>" + sevPill(x.sev) + "</td><td>" + K.esc(x.what) + "</td><td>" + K.esc(x.file) + ":" + x.line + "<br><small>" + K.esc(x.where) + '</small></td><td class="tcs-l">' + K.esc(x.text) + "</td>" + pick(x, "s") + "</tr>";
       }).join("") + "</table><small>A secret that was ever pushed must be revoked and replaced. Deleting it from the file isn't enough.</small>" : "<p>No secrets found.</p>";
-      else if (tab === "deps") o.innerHTML = res.d.list.length ? '<table class="tl-table"><tr><th>Severity</th><th>Package</th><th>Advisory</th><th>Problem</th><th>Fix</th><th>File</th></tr>' + res.d.list.map(function (x) {
-        return "<tr><td>" + sevPill(x.sev) + "</td><td>" + K.esc(x.pkg) + "</td><td>" + K.esc(x.id) + "</td><td>" + K.esc(x.what) + "</td><td>" + K.esc(x.fix) + "</td><td>" + K.esc(K.base(x.file)) + "</td></tr>";
+      else if (tab === "deps") o.innerHTML = res.d.list.length ? '<table class="tl-table"><tr><th>Severity</th><th>Package</th><th>Advisory</th><th>Problem</th><th>Fix</th><th>File</th><th>Triage</th></tr>' + res.d.list.map(function (x) {
+        return "<tr><td>" + sevPill(x.sev) + "</td><td>" + K.esc(x.pkg) + "</td><td>" + K.esc(x.id) + "</td><td>" + K.esc(x.what) + "</td><td>" + K.esc(x.fix) + "</td><td>" + K.esc(K.base(x.file)) + "</td>" + pick(x, "deps") + "</tr>";
       }).join("") + "</table>" : "<p>No vulnerable packages found in " + res.d.packages + " packages (" + res.d.advisories + " advisories checked).</p>";
-      else o.innerHTML = res.i.length ? '<table class="tl-table"><tr><th>Severity</th><th>Problem</th><th>File</th><th>Fix</th></tr>' + res.i.map(function (x) {
-        return "<tr><td>" + sevPill(x.sev) + "</td><td>" + K.esc(x.what) + "</td><td>" + K.esc(x.file) + (x.line ? ":" + x.line : "") + "</td><td>" + K.esc(x.fix) + "</td></tr>";
+      else o.innerHTML = res.i.length ? '<table class="tl-table"><tr><th>Severity</th><th>Problem</th><th>File</th><th>Fix</th><th>Triage</th></tr>' + res.i.map(function (x) {
+        return "<tr><td>" + sevPill(x.sev) + "</td><td>" + K.esc(x.what) + "</td><td>" + K.esc(x.file) + (x.line ? ":" + x.line : "") + "</td><td>" + K.esc(x.fix) + "</td>" + pick(x, "i") + "</tr>";
       }).join("") + "</table>" : "<p>No Dockerfile, Kubernetes or Terraform problems found.</p>";
     }
     el.addEventListener("click", function (e) {
@@ -141,7 +156,25 @@
       var c = { secrets: res.s.length, deps: res.d.list.length, iac: res.i.length }, n = c.secrets + c.deps + c.iac;
       F.msg(c.secrets + " secrets, " + c.deps + " vulnerable packages and " + c.iac + " config problems." + F.compare(n, "scan"));
       draw();
-      F.ready({ counts: c, n: n, blank: [] }, "Code scan: " + c.secrets + " secrets, " + c.deps + " vulnerable packages, " + c.iac + " config problems");
+      emit();
+    });
+    el.addEventListener("change", function (e) {
+      var k = e.target.getAttribute && e.target.getAttribute("data-tri");
+      if (k == null) return;
+      (tri[k] = tri[k] || {}).v = e.target.value;
+      F.remember({ tri: tri });
+    });
+    el.addEventListener("input", function (e) {
+      var k = e.target.getAttribute && e.target.getAttribute("data-why");
+      if (k == null) return;
+      (tri[k] = tri[k] || {}).why = e.target.value;
+      F.remember({ tri: tri });
+    });
+    F.r("tsave").addEventListener("click", function () {
+      if (!res) { F.msg("Scan first, then mark each finding Real or False positive.", true); return; }
+      var ids = all(), open = ids.filter(function (k) { return !tri[k] || !tri[k].v; }).length;
+      F.msg("Triage saved: " + ids.filter(function (k) { return tri[k] && tri[k].v === "real"; }).length + " real, " + ids.filter(function (k) { return tri[k] && tri[k].v === "fp"; }).length + " false positives" + (open ? ", " + open + " not decided yet." : "."));
+      emit();
     });
     F.note("Loading…");
     F.files().then(function (fs) { files = K.textFiles(fs); F.note(Object.keys(files).length + " files"); }).catch(function () { F.note(""); F.msg("The files didn't load.", true); });

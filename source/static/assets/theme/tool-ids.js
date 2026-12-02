@@ -3,7 +3,7 @@
   var K = global.AayatTools.kit;
   var STARTER = 'alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"Macro document downloaded"; http.uri; content:".docm"; nocase; sid:1000001; rev:1;)\n' +
     'alert dns $HOME_NET any -> any any (msg:"DNS name with a very long label"; dns.query; pcre:"/(^|\\.)[^.]{40,}\\./"; sid:1000002; rev:1;)\n';
-  var BUFS = { "http.uri": "uri", "http.host": "host", "http.user_agent": "ua", "http.method": "method", "dns.query": "qname", "pkt_data": "info" };
+  var BUFS = { "http.uri": "uri", "http.host": "host", "http.user_agent": "ua", "http.method": "method", "dns.query": "qname", "tls.sni": "sni", "pkt_data": "info" };
   var CSS = ".tn-box textarea{min-height:120px}.tn-box td.tn-raw{font:12px ui-monospace,Consolas,monospace;word-break:break-all}";
 
   function ipNum(ip) {
@@ -61,7 +61,7 @@
   }
 
   function compile(text, vars) {
-    var rules = [], errors = [];
+    var rules = [], errors = [], tips = [];
     String(text || "").replace(/\r/g, "").split("\n").forEach(function (l, i) {
       l = l.trim();
       if (!l || l.charAt(0) === "#") return;
@@ -76,7 +76,7 @@
           else if (k === "sid") r.sid = v;
           else if (BUFS[k] !== undefined) buf = BUFS[k];
           else if (k === "content") { var neg = /^!/.test(v); last = { kind: "content", buf: buf, neg: neg, v: content(neg ? v.slice(1) : v), nocase: false }; r.checks.push(last); }
-          else if (k === "nocase") { if (!last) throw new Error("nocase must follow a content."); last.nocase = true; }
+          else if (k === "nocase") { if (!last) throw new Error("nocase must follow a content."); last.nocase = true; if (last.buf === "host") tips.push("Line " + (i + 1) + ": nocase after http.host does nothing on a real sensor (Suricata refuses it): the host buffer is already lower case, so write the content in lower case."); }
           else if (k === "pcre") {
             var pm = /^"?\/(.*)\/([a-z]*)"?$/.exec(v);
             if (!pm) throw new Error("pcre looks like pcre:\"/pattern/i\";");
@@ -90,7 +90,7 @@
         rules.push(r);
       } catch (e) { errors.push("Line " + (i + 1) + ": " + e.message); }
     });
-    return { rules: rules, errors: errors };
+    return { rules: rules, errors: errors, tips: tips };
   }
   function protoOk(rule, p) {
     var pr = String(p.proto).toLowerCase();
@@ -104,7 +104,7 @@
     var back = rule.both && rule.src(p.dst) && rule.sp(p.dp) && rule.dst(p.src) && rule.dp(p.sp);
     if (!fwd && !back) return false;
     return rule.checks.every(function (c) {
-      var hay = String(p[c.buf] || "");
+      var hay = c.buf === "sni" ? ((/SNI=([^)\s]+)/.exec(p.info || "") || [])[1] || "") : String(p[c.buf] || "");
       if (c.kind === "pcre") return c.re.test(hay);
       var found = c.nocase ? hay.toLowerCase().indexOf(c.v.toLowerCase()) >= 0 : hay.indexOf(c.v) >= 0;
       return c.neg ? !found : found;
@@ -144,8 +144,8 @@
           '</td><td class="tn-raw">' + K.esc(a.p.info) + "</td></tr>";
       }).join("") + "</table>";
       F.msg(c.rules.length + " rule" + (c.rules.length === 1 ? "" : "s") + " gave " + alerts.length + " alert" + (alerts.length === 1 ? "" : "s") + " on " + rows.length + " packets" +
-        (Object.keys(per).length ? " (" + Object.keys(per).map(function (k) { return "sid " + k + ": " + per[k]; }).join(", ") + ")" : "") + "." + F.compare(alerts.length, "rules"));
-      F.ready({ rules: F.r("rules").value, file: name, n: alerts.length, blank: ["rules"] }, "IDS rules: " + alerts.length + " alerts on " + K.base(name));
+        (Object.keys(per).length ? " (" + Object.keys(per).map(function (k) { return "sid " + k + ": " + per[k]; }).join(", ") + ")" : "") + "." + F.compare(alerts.length, "rules") + (c.tips.length ? " Tip: " + c.tips.join(" ") : ""));
+      F.ready({ rules: F.r("rules").value, file: name, n: alerts.length, per: per, hits: alerts.map(function (a) { return a.p.no; }).filter(function (x, i, a) { return a.indexOf(x) === i; }), blank: ["rules"] }, "IDS rules: " + alerts.length + " alerts on " + K.base(name));
     });
 
     F.note("Loading…");

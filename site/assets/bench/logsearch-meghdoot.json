@@ -1,0 +1,190 @@
+{
+ "program": "logsearch",
+ "title": "Meghdoot & Co.: a client's sign-in at 22:45 and other people's tax files",
+ "level": "Beginner",
+ "org": "Meghdoot & Co., a firm of chartered accountants in Surat with 11 staff and a client portal (portal01) used by about 300 clients",
+ "intro": "Client Hetal Shah got a 'new sign-in' email at 22:45 while she was asleep. The next morning another client was phoned by someone who knew her PAN and her refund amount. Search the portal's three logs, one question at a time, to find how the attacker got in, whose files they took, and what else on portal01 shouldn't be there. Two noisy things in the logs are normal: prove it.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not what to type. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Log search tool on the bench",
+   "walk": "Press Open the Log search at the top of this window. Then click README.txt in the Evidence list below and read the ticket and the run book.",
+   "task": "Open the Log search tool on Meghdoot's logs and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "guess",
+   "title": "Count the failed sign-ins",
+   "walk": "In Log search choose access.log in File. Type 401 in Search and press Search. 401 is the status the portal gives for a wrong password. Read the address at the start of each line.",
+   "task": "Find the failed sign-ins in the web server log and the address that sent most of them.",
+   "hint": "In this log each line starts with the address that sent the request. Search for the address too, to count only its lines: 203.0.113.45.*401 means that address, then anything, then 401.",
+   "ask": [
+    {
+     "q": "Which address sent almost all the failed sign-ins?",
+     "h": [
+      "eb4b2dd34d5ba9aff5f39480c21f10aff75f58d1bfe56c0d153cb60b63533992"
+     ]
+    },
+    {
+     "q": "How many failed sign-ins came from that address?",
+     "h": [
+      "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
+      "fef8f41cdcd2038663b027a0cfbe252d39510bc162b599d1d4aa683873cc21d7"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "in",
+   "title": "See the sign-in that worked",
+   "walk": "Choose portal.log in File. Search for login ok.*203.0.113.45 and press Search. Read the user and the time.",
+   "task": "Find the sign-in that worked for the guessing address, which account it opened, and when.",
+   "hint": "The web server log shows the status (302 means it let them in), but only the portal's own log has the user name.",
+   "ask": [
+    {
+     "q": "Which account did the attacker get into?",
+     "h": [
+      "04b89ed2eca8d6176f1c5abd031bf24ba6e001ded81eedcaf44991bcb44b6dc8"
+     ]
+    },
+    {
+     "q": "At what time (hh:mm:ss) did the sign-in work?",
+     "h": [
+      "f7396a393507c0c722a76094efd5acfb583311a64d61043323ba1dc13a6f0812"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "took",
+   "title": "Find what they downloaded",
+   "walk": "Choose access.log again. Search for 203.0.113.45.*download and press Search. Read the client= part of each line. hetal.shah is client CL1041.",
+   "task": "Find every file the attacker downloaded, and count how many belong to clients other than Hetal Shah.",
+   "hint": "The portal let one client's sign-in fetch any client's file just by changing the number after client=. Count the lines, then take away Hetal's own (CL1041).",
+   "ask": [
+    {
+     "q": "How many files did the attacker download?",
+     "h": [
+      "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7",
+      "edcd8e701a2df0cd66a39bae6aa156cf16fe2b9653ef65f7d31742e2352421e4"
+     ]
+    },
+    {
+     "q": "How many of them belong to other clients, not CL1041?",
+     "h": [
+      "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+      "c195d2d8756234367242ba7616c5c60369bc25ced2dcb5b92808d31b58ef217a"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ssh",
+   "title": "Something else on portal01",
+   "walk": "Choose auth.log. Search for Accepted and press Search. Compare each account and address with the run book in README.txt.",
+   "task": "Find any SSH sign-in to portal01 that the run book doesn't explain.",
+   "hint": "Nilesh signs in as deploy, with a key, from 10.20.0.12. A password sign-in from outside the office, at night, on an account that should be gone, is not normal.",
+   "ask": [
+    {
+     "q": "Which account signed in over SSH with a password?",
+     "h": [
+      "25bd88146872a900f5b25df948b19eb2ca6502829e9565fd623f3daa5e36dbd0"
+     ]
+    },
+    {
+     "q": "From which address?",
+     "h": [
+      "3696668f6f827407e5ff469091d3da2449de15b914b45b1afe87aeb5436f3ecb"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the two noisy things are normal",
+   "walk": "Choose access.log. Search for 10.20.0.5 and read the path and the user agent at the end of the lines. Then search for 192.0.2.201 and read the status number after each request.",
+   "task": "Show that the big downloads at 01:00 are the firm's backup, and that the 03:10 scanner got nothing.",
+   "hint": "A request that got 404 found nothing. Big downloads at a fixed time, from your own server, by your own backup program, are what the run book describes.",
+   "ask": [
+    {
+     "q": "Which program does the user agent of the 01:00 downloads name?",
+     "h": [
+      "963e96b73007984fd65a3c60fa2cf18d30c4fb2761c1bbf6a63c4ff15a74f970",
+      "c5b54f414c693adcbceb8b8ef4fc7ff03f86ddb70575e392118c4e4d3b2b0dc4"
+     ]
+    },
+    {
+     "q": "What status did every request from 192.0.2.201 get?",
+     "h": [
+      "6b3c238ebcf1f3c07cf0e556faa82c6b8fe96840ff4b6b7e9962a2d855843a0b"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: one search that shows exactly what was taken",
+  "walk": "The CA firm must tell the eight other clients, and needs the exact list. Choose access.log, type 203.0.113.45.*download and press Search. It should say 9 of the file's lines match. The bench reads your last search.",
+  "task": "Write one search in access.log that matches the attacker's downloads and nothing else, and run it last.",
+  "hint": "Searching for the address alone also finds the failed sign-ins. Searching for download alone also finds real clients' own downloads. Ask for both on the same line.",
+  "done": "Proved. The search shows the 9 files taken through hetal.shah's account, 8 of them other clients' ITR-Vs. Next in a real firm: reset hetal.shah's password and lock sign-ins after a few failures, fix the portal so a client can only open their own files, delete article.trainee and turn off SSH passwords on portal01, tell the 8 clients and report to CERT-In within 6 hours, and keep the logs for the report.",
+  "checks": [
+   {
+    "at": "file",
+    "eq": "access.log",
+    "why": "Your last search wasn't in access.log. Choose access.log in File and search again."
+   },
+   {
+    "at": "n",
+    "eq": 9,
+    "why": "Your last search doesn't match exactly the attacker's 9 downloads. It must find the address 203.0.113.45 and download on the same line."
+   },
+   {
+    "at": "lines",
+    "has": [
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71
+    ],
+    "why": "Your search misses one of the attacker's downloads (lines 63 to 71)."
+   },
+   {
+    "at": "lines",
+    "only": [
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71
+    ],
+    "why": "Your search finds a line that is not one of the attacker's downloads."
+   }
+  ]
+ },
+ "id": "logsearch-meghdoot",
+ "files": [
+  "README.txt",
+  "access.log",
+  "auth.log",
+  "portal.log"
+ ]
+}

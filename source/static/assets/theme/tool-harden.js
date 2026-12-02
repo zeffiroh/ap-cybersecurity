@@ -3,13 +3,13 @@
   var K = global.AayatTools.kit;
   var CSS = ".th2-box textarea{min-height:200px}.th2-box tr.ok td:first-child{color:#256b3d}.th2-box tr.bad td:first-child{color:#a11;font-weight:600}.th2-box code{font-size:12px}";
 
-  function kv(text, sep) {
+  function kv(text, sep, first) {
     var out = {};
     String(text || "").replace(/\r/g, "").split("\n").forEach(function (l) {
       l = l.replace(/#.*$/, "").trim();
       if (!l) return;
       var m = sep === "=" ? /^([\w.\-\/]+)\s*=\s*(.*)$/.exec(l) : /^(\S+)\s+(.*)$/.exec(l);
-      if (m) out[m[1].toLowerCase()] = m[2].trim().replace(/;$/, "");
+      if (m && !(first && Object.prototype.hasOwnProperty.call(out, m[1].toLowerCase()))) out[m[1].toLowerCase()] = m[2].trim().replace(/;$/, "");
     });
     return out;
   }
@@ -59,7 +59,7 @@
   function audit(name, text) {
     var kind = kindOf(name, text);
     if (!kind) return [];
-    var vals = kind === "nginx" ? nginx(text) : kv(text, kind === "sysctl" ? "=" : " ");
+    var vals = kind === "nginx" ? nginx(text) : kv(text, kind === "sysctl" ? "=" : " ", kind === "ssh");
     return CHECKS.filter(function (c) { return c.kind === kind; }).map(function (c) {
       var v = vals[c.key];
       return { file: name, check: c, value: v == null ? "(not set)" : Array.isArray(v) ? v.join(" | ") : v, ok: !!c.test(v, text) };

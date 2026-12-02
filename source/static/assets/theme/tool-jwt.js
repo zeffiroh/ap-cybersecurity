@@ -86,7 +86,7 @@
       if (String(dec.header.alg).toLowerCase() === "none") { F.msg("alg none has no signature to check. Reject it.", true); return; }
       check(F.r("secret").value).then(function (ok) {
         F.msg(ok ? "The signature is valid with that secret." : "The signature doesn't match that secret.", !ok);
-        if (ok) F.ready({ tok: F.r("tok").value, secret: F.r("secret").value, n: 1, blank: ["secret"] }, "JWT: the token's HMAC secret is " + F.r("secret").value.replace(/./g, "•"));
+        if (ok) F.ready({ tok: F.r("tok").value.trim(), secret: F.r("secret").value, n: 1, blank: ["secret"] }, "JWT: the token's HMAC secret is " + F.r("secret").value.replace(/./g, "•"));
       }, function (e) { F.msg(e.message, true); });
     });
     F.r("guess").addEventListener("click", function () {
@@ -101,7 +101,7 @@
           if (ok) {
             F.r("secret").value = w;
             F.msg("Found it after " + tried + " tries: the secret is \"" + w + "\". Anyone with this can mint admin tokens.");
-            F.ready({ tok: F.r("tok").value, secret: w, n: tried, blank: ["secret"] }, "JWT: the HMAC secret was found in a wordlist after " + tried + " tries");
+            F.ready({ tok: F.r("tok").value.trim(), secret: w, n: tried, blank: ["secret"] }, "JWT: the HMAC secret was found in a wordlist after " + tried + " tries");
           } else next();
         }, function (e) { F.msg(e.message, true); });
       })();

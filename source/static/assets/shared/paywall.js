@@ -70,8 +70,10 @@
   }
 
   function neon() {
-    var n = (global.APCYBER_CONFIG || {}).neon || {};
-    if (!n.authUrl || !n.dataApiUrl) return Promise.reject(new Error("no database"));
+    var all = global.APCYBER_CONFIG || {};
+    var dbs = Array.isArray(all.databases) ? all.databases : [all.supabase, all.neon];
+    var any = dbs.some(function (d) { return d && ((d.url && d.key) || (d.authUrl && d.dataApiUrl)); });
+    if (!any) return Promise.reject(new Error("no database"));
     if (global.Neon) return Promise.resolve(global.Neon);
     return new Promise(function (ok, fail) {
       var s = document.createElement("script");

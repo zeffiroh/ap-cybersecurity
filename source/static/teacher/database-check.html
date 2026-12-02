@@ -18,7 +18,7 @@
 </nav>
 <div class="report-wrap">
   <h1 class="report-title">Database Check</h1>
-  <p class="report-subtitle">Read-only test of the Neon connection set in assets/config.js. Nothing is written.</p>
+  <p class="report-subtitle">Read-only test of the database connection set in assets/config.js. Nothing is written.</p>
   <div id="out"></div>
 </div>
 
@@ -36,37 +36,36 @@ function step(ok, title, detail) {
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
 
 (async function () {
-  var n = (window.APCYBER_CONFIG || {}).neon || {};
-  if (!step(!!(n.authUrl && n.dataApiUrl), "Addresses filled in",
-      n.authUrl && n.dataApiUrl ? "" : "Set <code>neon.authUrl</code> and <code>neon.dataApiUrl</code> in assets/config.js (db/README.md step 5).")) return;
+  var dbs = Neon.databases();
+  if (!step(dbs.length > 0, "Databases listed", dbs.length ? dbs.map(function (d) { return esc(d.name); }).join(" &rarr; ") + " (tried in this order)"
+      : "Fill the <code>databases</code> list in assets/config.js (python db/cascade.py setup).")) return;
 
-  var token;
-  try {
-    var res = await fetch(n.authUrl.replace(/\/+$/, "") + "/token/anonymous", { credentials: "omit" });
-    if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 200));
-    token = (await res.json()).token;
-    if (!token) throw new Error("no token in the response");
-    step(true, "Neon Auth issued an anonymous token");
-  } catch (e) {
-    step(false, "Neon Auth anonymous token", esc(e.message) +
-      "<br>Check that Neon Auth is enabled and allows anonymous access, and that authUrl ends in /auth (step 2). A network error here can also mean this site's address is not allowed (CORS).");
-    return;
+  var leaders = 0;
+  for (var i = 0; i < dbs.length; i++) {
+    var d = dbs[i];
+    try {
+      var p = await Neon.rpcOn(d.name, "api_ping", {});
+      if (p.role === "leader") leaders++;
+      step(true, esc(d.name) + ": " + (p.role === "leader" ? "the leader" : "a ready copy"),
+        "epoch " + esc(p.epoch) + (p.role === "leader" ? ", answers visitors" : ", refuses visitors until the robot promotes it"));
+    } catch (e) {
+      var m = String(e.message);
+      var hint = /404/.test(m) ? "The function was not found: run python db/cascade.py setup."
+        : /401|403|permission|Invalid API key/i.test(m) ? "The key was refused: use the publishable / anon key, and run the setup."
+        : /quota|exceeded/i.test(m) ? "A free-plan limit was reached on this host; the next database in the list takes over."
+        : "Unreachable from this browser: a network error, a wrong address, or this site's address not allowed (CORS).";
+      step(false, esc(d.name) + ": not answering", esc(m) + "<br>" + hint);
+    }
   }
 
   try {
     var r = await Neon.rpc("api_class_report", {}, { attempts: 1 });
-    step(true, "Data API reached the database",
-      "Class roster: " + (r.roster || []).length + " student(s), " +
-      (r.pendingExitTickets || []).length + " exit ticket(s) waiting.");
+    step(leaders === 1, "Visitors reach " + esc(Neon.current() || "a database"),
+      "Class roster: " + (r.roster || []).length + " student(s), " + (r.pendingExitTickets || []).length + " exit ticket(s) waiting." +
+      (leaders > 1 ? "<br>More than one database says it is the leader: the robot fixes this on its next run." : ""));
   } catch (e) {
-    var m = String(e.message);
-    var hint = /404/.test(m) ? "The function was not found: run db/schema.sql in the SQL Editor (step 4), and check dataApiUrl ends in /rest/v1."
-      : /401|403|permission/i.test(m) ? "The token was refused: make sure the Data API trusts Neon Auth (step 3) and that schema.sql ran after both were enabled."
-      : "If this is a network error, add this site's address to the Data API's allowed origins (step 3).";
-    step(false, "Data API call", esc(m) + "<br>" + hint);
-    return;
+    step(false, "No database answers visitors", esc(String(e.message)) + "<br>Run python db/cascade.py status on your computer.");
   }
-  step(true, "All set", "Submissions, the class dashboard and the tutor dashboard will use the shared database.");
 })();
 </script>
 </body>

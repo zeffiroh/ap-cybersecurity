@@ -1,0 +1,179 @@
+{
+ "program": "sigma",
+ "title": "Kesar Sweets: three hidden tasks, a till updater and Windows Defender",
+ "level": "Beginner",
+ "org": "Kesar Sweets, a mithai shop with two counters and a back office in Lucknow, 3 Windows PCs",
+ "intro": "Tuesday 24 November, 15:10. The accountant has found a strange 'Edge update' task on the office PC, and the Hazratganj till was slow. The owner wants one Sigma rule the SIEM partner can run on every shop PC from now on. It must catch the attacker's scheduled tasks and stay quiet on the shop's own: the TillPro updater and Windows Defender.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the rule check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Sigma rules on the bench",
+   "walk": "Press Open the Sigma rules at the top of this window. It opens on Kesar's three Security logs, not on a case. Read README.txt in the Evidence list below first: it lists the tasks the shop expects.",
+   "task": "Open Sigma rules on Kesar's logs and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "starter",
+   "title": "Test the starter rule",
+   "walk": "The rule box already holds the starter rule: Windows event 4698 (a scheduled task was created) whose Action contains \\Users\\Public\\, \\AppData\\ or \\Temp\\. Leave 'Only search logs that fit the rule's logsource' ticked and press Test the rule. The message under the buttons says how many events matched. Read the Event column of each hit: Task Name is on the 'Task Information' line.",
+   "task": "Run the starter rule on Kesar's logs. Count its hits and find the ones that are the shop's own billing software.",
+   "hint": "Event 4698 is written every time someone creates a scheduled task. README.txt says which tasks are normal.",
+   "ask": [
+    {
+     "q": "How many events does the starter rule match?",
+     "h": [
+      "04efaf080f5a3e74e1c29d1ca6a48569382cbbcd324e8d59d2b83ef21c039f00",
+      "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+     ]
+    },
+    {
+     "q": "Two hits are the billing software's own updater, one on each till. What is the task name?",
+     "h": [
+      "737544dca8be011f493c41affbe83242ad437a804931409712b42be329ed6b1c",
+      "fcd4bfcd106dac3340e50415ca7868f67b0413992475c12c554b9ed87d4b4b6d"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "all",
+   "title": "See every new task, then find the one the starter missed",
+   "walk": "In the rule box, change the last detection line to   condition: selection   so the rule matches every event 4698, whatever folder it runs. Press Test the rule and count the hits. Two are Windows Defender's own tasks and two are TillPro. Of the other three, find the one the starter rule did not catch: its Action runs from a folder under C:\\ProgramData that isn't Microsoft's.",
+   "task": "Match every scheduled task created on Tuesday. Find the task the starter rule missed, and the computer it is on.",
+   "hint": "A rule with only EventID: 4698 matches every new task. Compare the list with the starter's three hits.",
+   "ask": [
+    {
+     "q": "How many scheduled tasks were created on the three PCs that day?",
+     "h": [
+      "3ba8d02b16fd2a01c1a8ba1a1f036d7ce386ed953696fa57331c2ac48a80b255",
+      "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451"
+     ]
+    },
+    {
+     "q": "Which suspicious task did the starter rule miss? Give its task name.",
+     "h": [
+      "c36a44dff6cfce441fa308a85f10f11e2fe2a76e57bb10af49526a02ccfcae48",
+      "f3808549ad70b1e246dd395fd033cca915009bce468611debc5cd3dfa02ddf4d"
+     ]
+    },
+    {
+     "q": "On which computer was it created?",
+     "h": [
+      "8edacc78c70e76496324c3edf8782291ba29a991d2849085b6c80b2428a8885c",
+      "c55a222ab999a484c172b3f29c47a35494ba1132768576c7bad0823a41b8d143"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "who",
+   "title": "Who made the WinSync task on the Hazratganj till?",
+   "walk": "Find the \\WinSync hit from pos02 and read Account Name: it isn't a cashier. Then change the selection to   EventID: 4624   (a successful logon) and press Test the rule. Find the logon by that account and read its Source Network Address. README.txt says where that account should come from.",
+   "task": "Find the account that created WinSync, and the address it signed in from. Compare both with README.txt.",
+   "hint": "Event 4624 is a successful logon. Logon Type 3 is a sign-in over the network, not at the keyboard.",
+   "ask": [
+    {
+     "q": "Which account created the WinSync task?",
+     "h": [
+      "3dab91342631589af85160567b23bfbdf8f7115f44b255e47e1017113d8b4e19",
+      "ddb7bff96d0619320abe602516e2d7257a15cc1cce2ccca0c72ebe824dab3c57"
+     ]
+    },
+    {
+     "q": "From which IP address did that account sign in to pos02?",
+     "h": [
+      "2c251afd3addc18a7773eb11b66a403b1293a5715905f3575428134b3c455c2f"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the two decoys are the shop's own",
+   "walk": "Put the condition back to   condition: selection   and test. Read the Action of the two Windows Defender tasks: the program at the end of the path is the answer to the first question. Then read the Action of the two TillProUpdate tasks: the folder after the user name is TillPro's, as README.txt says.",
+   "task": "Show from the Action lines that the Defender tasks and the TillPro task are the programs README.txt expects.",
+   "hint": "A task is only as trustworthy as the program it runs. Microsoft's Defender runs from C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\.",
+   "ask": [
+    {
+     "q": "Which program do the two Windows Defender tasks run?",
+     "h": [
+      "62a9ec51a174b54949a2ebe59138191ed8542c4ee711de9cfe3bf237fe0f4576",
+      "e35a46a25a1b353796e139504d0253fb5d9d30d8ef20bfe63f4743978657211f"
+     ]
+    },
+    {
+     "q": "Which folder does the TillPro updater run from? Give the part after the user name.",
+     "h": [
+      "30bdc068694c9f5c5be9e58e2e68ef8cebd721459825ad5e253d9fa0ecec1555",
+      "36f63c49b89657849a69b6d3e746ea15c5378dce64fb65011e3b019b15086691",
+      "5b32294bb2a20ff2c232ebedeac6b10bc93043537d00e3dbe8a3c4285cf46626",
+      "6481057c1a4674b283db89fc1c8ad1bc73e8663de24b2943ab04e083da47738b"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: one rule that catches the three, and nothing else",
+  "walk": "Start from the starter rule. Add the line   - '\\ProgramData\\'   to the Action|contains list under odd_path. Then add a third search, at the same depth as odd_path:   known_good:   with   Action|contains:   and two lines,   - '\\AppData\\Local\\TillPro\\'   and   - '\\ProgramData\\Microsoft\\Windows Defender\\'. Change the condition to   selection and odd_path and not known_good. Keep 'Only search logs that fit the rule's logsource' ticked and press Test the rule: it should match exactly 3 events. Tick Bad on each of the three (ChromeHelper on pos01, WinSync on pos02, MicrosoftEdgeUpdateCore2 on office01). The bench reads the result each time you test or tick.",
+  "task": "Write one Sigma rule that matches the attacker's three scheduled tasks and none of the shop's own, with the logsource filter on. Tick Bad on the three attacker tasks only.",
+  "hint": "Widen the folders first, then cut out the known-good programs with a filter and 'and not'. Filter on the folder of the real program, not on the task name: an attacker chooses the task name.",
+  "done": "Proved: the rule catches all three hidden tasks and none of the shop's own. Next in a real SOC: press Convert to a SIEM query and send the query to the SIEM partner to run every hour on all shop PCs; delete the ChromeHelper, WinSync and MicrosoftEdgeUpdateCore2 tasks and the files they run; disable kesar.support and reset its password (Farhan was on leave, so someone else has it); block 203.0.113.88; and ask Shalini which email she opened in Outlook just before msedgeupd.exe started (05:49 UTC, 11:19 in Lucknow).",
+  "checks": [
+   {
+    "at": "n",
+    "eq": 3,
+    "why": "The rule doesn't match exactly 3 events. It should catch ChromeHelper, WinSync and MicrosoftEdgeUpdateCore2, and nothing else."
+   },
+   {
+    "at": "ls",
+    "eq": true,
+    "why": "Tick 'Only search logs that fit the rule's logsource' and test again: the SIEM will only run it on Windows Security logs."
+   },
+   {
+    "at": "bad",
+    "has": [
+     "security-pos01.jsonl#61262",
+     "security-pos02.jsonl#30418",
+     "security-office01.jsonl#52107"
+    ],
+    "why": "Not every attacker task is ticked Bad: ChromeHelper on pos01, WinSync on pos02 and MicrosoftEdgeUpdateCore2 on office01."
+   },
+   {
+    "at": "bad",
+    "lacks": [
+     "security-pos01.jsonl#61240",
+     "security-pos02.jsonl#30406",
+     "security-pos02.jsonl#30409",
+     "security-office01.jsonl#52115"
+    ],
+    "why": "A task the shop expects is ticked Bad: one of the TillProUpdate tasks or one of Windows Defender's tasks. Untick it."
+   },
+   {
+    "at": "hits",
+    "only": [
+     "security-pos01.jsonl#61262",
+     "security-pos02.jsonl#30418",
+     "security-office01.jsonl#52107"
+    ],
+    "why": "The rule matches an event that is not one of the three attacker tasks. It must catch ChromeHelper, WinSync and MicrosoftEdgeUpdateCore2 and nothing else."
+   }
+  ]
+ },
+ "id": "sigma-kesar",
+ "files": [
+  "README.txt",
+  "security-office01.jsonl",
+  "security-pos01.jsonl",
+  "security-pos02.jsonl"
+ ]
+}

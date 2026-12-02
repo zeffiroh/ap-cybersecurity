@@ -55,7 +55,7 @@
       if (g) F.r("groups").innerHTML = '<table class="tl-table"><tr><th>#</th><th>Match</th>' + ms[0].groups.map(function (x, i) { return "<th>$" + (i + 1) + (ms[0].named ? " " + K.esc(Object.keys(ms[0].named)[i] || "") : "") + "</th>"; }).join("") + "</tr>" +
         ms.slice(0, 200).map(function (m, i) { return "<tr><td>" + (i + 1) + "</td><td>" + K.esc(m.text) + "</td>" + m.groups.map(function (x) { return "<td>" + K.esc(x == null ? "" : x) + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>";
       F.msg(ms.length + " match" + (ms.length === 1 ? "" : "es") + (ms.timedOut ? ", stopped after 1.5 seconds: this pattern is too slow" : "") + "." + F.compare(ms.length, "pattern"));
-      F.ready({ pat: src, flags: flags, file: F.r("file").value, n: ms.length, blank: ["pat"] }, "Regex: /" + src + "/" + flags + " matches " + ms.length + " times" + (F.r("file").value ? " in " + K.base(F.r("file").value) : ""));
+      F.ready({ pat: src, flags: flags, file: F.r("file").value, n: ms.length, cols: (ms[0] ? ms[0].groups : []).map(function (_, i) { return ms.map(function (m) { return m.groups[i]; }).filter(function (v, j, a) { return v != null && a.indexOf(v) === j; }); }), blank: ["pat"] }, "Regex: /" + src + "/" + flags + " matches " + ms.length + " times" + (F.r("file").value ? " in " + K.base(F.r("file").value) : ""));
       F.remember({ pat: src, flags: flags, file: F.r("file").value });
     }
     F.r("go").addEventListener("click", go);

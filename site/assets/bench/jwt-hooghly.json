@@ -1,0 +1,148 @@
+{
+ "program": "jwt",
+ "title": "Hooghly Couriers: a guessable key, a year-long token, an unsigned admin and two warnings that aren't problems",
+ "level": "Beginner",
+ "org": "Hooghly Couriers, a same-day parcel company in Kolkata and Howrah with 300 riders and a rider app",
+ "intro": "Wednesday 25 November. On Tuesday night someone outside changed the bank account that riders' payouts go to. Arpita's team has a rider's login token, the API's log and a new signing key. Decode the token, find how the attacker made tokens the server trusted, tell the real problems from two warnings that only look bad, and prove the new key holds.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the signature check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the JWT inspector on the bench",
+   "walk": "Press Open the JWT inspector at the top of this window. It opens with the rider's token from captured-token.txt already in the Token box, decoded. Read README.txt in the Evidence list below first: it is Arpita's ticket.",
+   "task": "Open the JWT inspector on Hooghly's evidence and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "decode",
+   "title": "Read the token without any key",
+   "walk": "Look at the decoded Header and Payload under the Token box. alg in the header is how it is signed. sub in the payload is who it belongs to. Under What to check, the Expires line gives the date it stops working.",
+   "task": "Decode the captured token: how it is signed, whose it is, and when it expires.",
+   "hint": "A JWT's header and payload are only base64url, not encrypted. Anyone holding the token can read them. Only the signature is secret work.",
+   "ask": [
+    {
+     "q": "Which algorithm signs the captured token?",
+     "h": [
+      "45e883897fdb361c6b08c0ffebadd157abe857e79964732890dc82505ff10c32"
+     ]
+    },
+    {
+     "q": "When does the captured token expire? Give the date.",
+     "h": [
+      "3b9ac4fef16e7baaeb4299e39a31450973caeb2deed84bf4e26b7d1656851f16",
+      "bf8afb923231aa096b07bfd0a97c4e412417a5df6cd7b9aa81034a0a8949af32",
+      "c5976f33bc680c90d09ae6709c01f03c40622a6f6e73ca1d66614048c16b91d9",
+      "cf19efe044218efac823dccd0517e04aeb4f020cfd559324e4e6929da7026663",
+      "cf7fc88592a3547b6037501198a8ca9489e1597f56604835c51c787ae7b9077c",
+      "d53303f94d1ed19aaab14a5a7f390694117e78198cc169a893948b191f96e011"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "secret",
+   "title": "Guess the signing key",
+   "walk": "Press Try a wordlist. The inspector tries its own common words, then every line of wordlist.txt, against the token's signature. Read the message: it says how many tries it took and the secret it found.",
+   "task": "Find out whether the signing key is a word someone could guess, and how quickly.",
+   "hint": "With HS256, one shared key both makes and checks tokens. If you can guess the key offline, you can make a token for anyone with any role.",
+   "ask": [
+    {
+     "q": "What was the old signing key?",
+     "h": [
+      "5326dbd1a36395fdd76030579d39e72f43e540ea41e8c506546aa4700302f2a8"
+     ]
+    },
+    {
+     "q": "After how many tries was it found?",
+     "h": [
+      "518ce854e4d7f5ddf3284b51d87275df9729a9e2137e69b75bdb826826645151",
+      "aea92132c4cbeb263e6ac2bf6c183b5d81737f179f21efdc5863739672f0f470",
+      "ee72d16553a68259323733d6076682ae5a5745dd3e874467ddb5c6fff33b3a77"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "attack",
+   "title": "Read what the attacker did",
+   "walk": "Open server-access.log from the Evidence list. Find the first line from 198.51.100.23 with status 200: read its token_alg and token_role columns. Then read the last line: the token is properly signed with the old key, and its sub isn't a rider.",
+   "task": "From the API's log, find the unsigned token the server accepted, and the admin the attacker made with the guessed key.",
+   "hint": "alg none means no signature at all; a server must refuse it. A properly signed token for a made-up admin means the attacker knew the key.",
+   "ask": [
+    {
+     "q": "Which alg did the server accept on the first successful admin request?",
+     "h": [
+      "0e2fb7560b9de7ec1461ff2c5ae5695431de122b4e130be0238156b0223732dd",
+      "140bedbf9c3f6d56a9846d2ba7088798683f4da0c248231336e6a05679e4fdfe",
+      "92bdb02701fe0b78944814a3e023041ffcd761ce65c8fde20bbe832fb56ffbbe"
+     ]
+    },
+    {
+     "q": "Which sub did the attacker put in the signed token at 23:52?",
+     "h": [
+      "5f71136be988e40f67fd1abe27d29ac5d622febdce6986d50e56d9ff13dc977f"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Check the two warnings that look bad",
+   "walk": "Under What to check, read the warning about the kid. The header's kid is riders-2025.1: README.txt says what the server does with it. Then open key-rotation.txt and count how long the new key is: the HMAC warning only matters for a short or common key.",
+   "task": "Show from the evidence why the kid warning and the HMAC warning aren't problems here.",
+   "hint": "The inspector warns about a kid with a dot in it in case a server uses it as a file path or in SQL. If the server only looks it up in a fixed list, the dot is harmless. HS256 is safe with a long random key.",
+   "ask": [
+    {
+     "q": "Which kid does the captured token's header carry?",
+     "h": [
+      "5f4dc5476837c44a5cbefe587b9859ee11d9c06dbdd477cde069f22f6960da6b"
+     ]
+    },
+    {
+     "q": "How many hex characters long is the new key?",
+     "h": [
+      "a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b",
+      "bf9d197ad7d4b10e1255c39ad28f2de4dd7b2fea453e8dd05213bb24b6b36836",
+      "ed7e9e7b257f90dd58aa094f2272443e97e19b8c83b11902bfde677b3e1320fe"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: the new key holds",
+  "walk": "Open fixed-token.txt and copy the token (the line starting eyJ). Paste it into the Token box in place of the old one. Press Try a wordlist: it should find nothing. Then open key-rotation.txt, copy the 64-character key into Secret to check, and press Check the signature. The message should say the signature is valid with that secret.",
+  "task": "Load the token from the fixed login server, show the wordlist can no longer find its key, then prove it is signed with the new key from the key rotation record.",
+  "hint": "A wordlist that finds nothing is only half the proof: check the signature with the real new key too, so you know the server really switched keys.",
+  "done": "Proved: the new token is signed with a 64-character random key that no wordlist finds. Next a real team: refuses every token signed with riders-2025.1 from now on (everyone signs in again), puts the payout bank account back and checks every payout since Tuesday, blocks 198.51.100.23, adds a test that the server rejects alg none, keeps tokens short (8 hours) with refresh, and reports the unauthorised access to CERT-In within 6 hours of noticing it.",
+  "checks": [
+   {
+    "at": "secret",
+    "eq": "b1533bc89e7cf68fafb05882cc9ddc7dc6e25c933394dfb813278f134049338c",
+    "why": "The last signature check that passed wasn't with the new key. Paste the token from fixed-token.txt, type the 64-character key from key-rotation.txt into Secret to check, and press Check the signature."
+   },
+   {
+    "at": "n",
+    "eq": 1,
+    "why": "The last result came from the wordlist, not from checking the new key. Press Check the signature with the key from key-rotation.txt."
+   }
+  ]
+ },
+ "id": "jwt-hooghly",
+ "files": [
+  "README.txt",
+  "captured-token.txt",
+  "fixed-token.txt",
+  "key-rotation.txt",
+  "server-access.log",
+  "wordlist.txt"
+ ]
+}

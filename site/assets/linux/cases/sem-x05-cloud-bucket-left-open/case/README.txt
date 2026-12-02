@@ -7,6 +7,8 @@ repo/          the cart-api repository: Dockerfile, deploy/cart-api.yaml (Kubern
 captured/      Trivy (image), Checkov (Terraform) and Prowler (cloud account) output, run by the platform team
 cloud/         policies.json, audit.json (the audit trail), alerts-cloud.json (the cloud security alerts), intel.json
 findings-register.csv   a starter register: one row per finding, with a CVSS vector
+staging/       hosts.txt (the staging network's asset list) and scan_creds.txt (where the svc-scan account can sign in),
+               for the Vulnerability scanner. Agreed scan window: tonight from 22:00.
 
 CI runners reach the cloud from 203.0.113.20. The company only uses region ap-south-1 (Mumbai).
 

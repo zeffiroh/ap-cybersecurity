@@ -13,7 +13,7 @@ STUDIO = ROOT / "tools" / "studio" / "ui" / "index.html"
 def main():
     html = STUDIO.read_text(encoding="utf-8")
     tags = "".join(f'<script src="/site/assets/theme/{f}"></script>\n' for f in T.TOOL_FILES)
-    new, n = re.subn(r'(<script src="/site/assets/theme/tools\.js"></script>\n)(?:<script src="/site/assets/theme/tool-[a-z0-9-]+\.js"></script>\n)*', lambda m: m.group(1) + tags, html)
+    new, n = re.subn(r'(<script src="/site/assets/theme/tools\.js"></script>\n)(?:<script src="/site/assets/theme/(?:tool-[a-z0-9-]+|netkit)\.js"></script>\n)*', lambda m: m.group(1) + tags, html)
     if n != 1:
         sys.exit("The studio page doesn't load tools.js where I expected.")
     if new != html:

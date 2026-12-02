@@ -3,6 +3,11 @@
   var me = document.currentScript && document.currentScript.src;
   var ROOT = me ? me.replace(/assets\/theme\/workstation-bench\.js.*$/, "") : "";
   var sessions = {}, pending = {}, listeners = [];
+  var URLQ = (function () { try { return new URLSearchParams(global.location ? global.location.search : ""); } catch (e) { return null; } })();
+  var WANT = URLQ ? String(URLQ.get("bench") || "").replace(/[^a-z0-9-]/g, "") : "";
+  if (WANT && !URLQ.get("open") && global.history && global.history.replaceState) { try { URLQ.set("open", "benches"); global.history.replaceState(null, "", global.location.pathname + "?" + URLQ.toString() + global.location.hash); } catch (e) { WANT = WANT; } }
+  var SAVE = { siem: "Search", sql: "Run query", soar: "Run on the queue", hex: "Add to the custody log", aisec: "Run the test suite", cloudiam: "Replay the audit log against these policies", report: "Check the report", compliance: "Score it",
+    sigma: "Test the rule", parse: "Parse", certin: "Check and file", codescan: "Save my triage", risk: "Check the register", events: "Filter", threatmodel: "Check the model", mailauth: "Check this email", logsearch: "Search", ids: "Run the rules", regex: "Test" };
   var KIND = { router: "Router", firewall: "Firewall", "switch": "Switch", ap: "Wi-Fi access point", server: "Server", pc: "Desktop PC", laptop: "Laptop", printer: "Printer",
     camera: "CCTV recorder", phone: "Phone", wifirouter: "Wi-Fi router", internet: "Internet", nas: "Network storage" };
   var ART = {
@@ -510,9 +515,10 @@
   function members(v) { return Array.isArray(v) ? v.map(String) : v && typeof v === "object" ? Object.keys(v) : []; }
   function passes(c, data) {
     var v = dig(data, c.at), list = members(v);
-    if (c.has && !c.has.every(function (x) { return list.indexOf(x) >= 0; })) return false;
-    if (c.lacks && c.lacks.some(function (x) { return list.indexOf(x) >= 0; })) return false;
-    if (c.only && !list.every(function (x) { return c.only.indexOf(x) >= 0; })) return false;
+    var want = function (a) { return (a || []).map(String); };
+    if (c.has && !want(c.has).every(function (x) { return list.indexOf(x) >= 0; })) return false;
+    if (c.lacks && want(c.lacks).some(function (x) { return list.indexOf(x) >= 0; })) return false;
+    if (c.only && !list.every(function (x) { return want(c.only).indexOf(x) >= 0; })) return false;
     if (c.eq !== undefined) {
       if (c.eq && typeof c.eq === "object") { if (!v || typeof v !== "object" || !Object.keys(c.eq).every(function (k) { return v[k] === c.eq[k]; })) return false; }
       else if (v !== c.eq) return false;
@@ -563,7 +569,9 @@
   }
   function openProgram(b) {
     var ok = D().run("tool-" + b.program, { bench: { id: b.id, title: b.title, files: function () { return benchFiles(b); } } });
-    if (!ok) D().toast("Practice bench", progTitle(b.program) + " isn't on this desk.");
+    if (!ok) { D().toast("Practice bench", progTitle(b.program) + " isn't on this desk."); return; }
+    var pw = (D().windows ? D().windows() : []).filter(function (x) { return x.bench === b.id && x !== softWin; }).pop();
+    if (pw && softWin && D().side) D().side(softWin, pw);
   }
 
   function soft(start) {
@@ -616,7 +624,7 @@
             }).join("") + "</div></li>";
         }).join("") + "</ol>";
         var f = b.fix, res;
-        if (!fx.got) res = '<p class="sb-wait">Waiting for your response. When you have done it, press Save my response in the ' + esc(progTitle(b.program)) + ".</p>";
+        if (!fx.got) res = '<p class="sb-wait">Waiting for your response. When you have done it, press ' + esc(SAVE[b.program] || "Save my response") + " in the " + esc(progTitle(b.program)) + ".</p>";
         else if (fx.ok) res = '<p class="sb-pass">' + esc(f.done) + "</p>";
         else if (lv === "solo") res = '<p class="sb-fail">' + fx.n + " of " + f.checks.length + " checks pass. Change your response and save it again.</p>";
         else res = '<p class="sb-fail">' + fx.n + " of " + f.checks.length + ' checks pass. Still to fix:</p><ul class="sb-why">' + fx.bad.map(function (c) { return "<li>" + esc(c.why) + "</li>"; }).join("") + "</ul>";
@@ -649,7 +657,10 @@
       }));
       offs.push(d.on("tool.result", function (e) {
         if (!b || e.bench !== b.id || e.tool !== b.program) return;
-        try { st.result = JSON.parse(JSON.stringify(e.data || {})); } catch (err) { st.result = {}; }
+        var got;
+        try { got = JSON.parse(JSON.stringify(e.data || {})); } catch (err) { got = {}; }
+        if (st.doneAt && fixState(b, st).ok && !fixState(b, { result: got }).ok) { st.later = got; save(); draw(); return; }
+        st.result = got;
         if (fixState(b, st).ok && !st.fixedAt) st.fixedAt = new Date().toISOString();
         finish(); save(); draw();
       }));
@@ -700,6 +711,7 @@
           return '<option value="soft:' + esc(x.id) + '">' + esc(progTitle(x.program) + ": " + x.title + (trial && !x.free ? " (with Seminars or Labs)" : trial && x.free ? " (free)" : "")) + "</option>";
         }).join("") + "</optgroup>" : "") + (net.length ? '<optgroup label="Hardware bench: networks">' + net.map(function (x) { return '<option value="net:' + esc(x.id) + '">' + esc(x.title) + "</option>"; }).join("") + "</optgroup>" : "");
         if (!sw.length) { r("main").innerHTML = '<p class="ws-empty">No program benches yet.</p>'; return; }
+        if (!(start && start.bench) && WANT) { start = { bench: WANT }; WANT = ""; }
         var ids = sw.map(function (x) { return x.id; }), want = start && start.bench && ids.indexOf(start.bench) >= 0 ? start.bench : ids.indexOf(d.store("ws-sbench-last")) >= 0 ? d.store("ws-sbench-last") : ids[0];
         if (trial && !(start && start.bench)) { var free = sw.filter(function (x) { return x.free; })[0]; if (free) want = free.id; }
         r("pick").value = "soft:" + want;

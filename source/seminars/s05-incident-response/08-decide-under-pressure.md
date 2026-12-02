@@ -20,6 +20,7 @@ Now make the first call for real. In the EDR console, cut both machines off the 
 - [ ] Isolate eng-ws14 and fs02, and note who agreed to fs02
 - [ ] Kill the attacker's cmd.exe and remote-run tool on eng-ws14, and the fake service and the locker on fs02
 - [ ] Quarantine the files that would start it all again
+- [ ] Add to the ticket: delete WinUpdCheck.cmd from s.kale's Startup folder (step 5b) before eng-ws14 goes back on the network
 - [ ] Copy the Response log into your notes for the technical annex
 
 > Hint: Isolate, don't power off: memory is evidence. And the six-hour CERT-In clock starts when you noticed, not when you finish investigating.

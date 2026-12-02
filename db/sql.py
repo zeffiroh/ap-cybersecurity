@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-USAGE = """Run SQL on the Neon database from the command line (no psql needed).
+USAGE = """Run SQL on the database from the command line (no psql needed).
 
     python db/sql.py db/schema.sql                       run a file
     python db/sql.py "select * from unlock_codes"        run a statement and print the rows
 
-The connection string comes from DATABASE_URL, or NEON_DATABASE_URL in the project's .env.
+The database is the cascade's current leader (db/cascade.py: DATABASE_URLS, or DATABASE_URL_NAME lines in .env),
+otherwise DATABASE_URL, otherwise NEON_DATABASE_URL in .env.
 Needs:  pip install "psycopg[binary]==3.2.3"
 """
 import os
@@ -15,15 +16,30 @@ from pathlib import Path
 import psycopg
 
 
-def url():
-    if os.environ.get("DATABASE_URL"):
-        return os.environ["DATABASE_URL"]
-    env = Path(__file__).resolve().parent.parent / ".env"
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def env_file():
+    env = ROOT / ".env"
+    out = {}
     for line in env.read_text(encoding="utf-8").splitlines() if env.exists() else []:
         key, _, value = line.partition("=")
-        if key.strip() == "NEON_DATABASE_URL":
-            return value.strip().strip('"')
-    sys.exit("No DATABASE_URL, and no NEON_DATABASE_URL in .env")
+        if value:
+            out[key.strip()] = value.strip().strip('"')
+    return out
+
+
+def url():
+    if os.environ.get("DATABASE_URLS", "").strip() or (not os.environ.get("DATABASE_URL") and
+                                                       any(k.startswith("DATABASE_URL_") for k in env_file())):
+        import cascade
+        return cascade.leader_url()
+    if os.environ.get("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
+    env = env_file()
+    if env.get("NEON_DATABASE_URL"):
+        return env["NEON_DATABASE_URL"]
+    sys.exit("No DATABASE_URL, no DATABASE_URL_NAME lines and no NEON_DATABASE_URL in .env")
 
 
 def main():

@@ -1840,6 +1840,180 @@
   "seminar": 6
  },
  {
+  "id": "sandbox",
+  "title": "Malware sandbox",
+  "group": "Incident responder",
+  "case": "phish",
+  "blurb": "Detonate a suspect file in an isolated lab the safe way: look the hash up first, pick the right machine and settings, read the behaviour, not just the score, and send the IOCs on.",
+  "tour": [
+   {"t": "[data-r=pick]", "text": "The samples in this case: lab recordings you can detonate, and saved strings or configs you can only read."},
+   {"t": "[data-r=look]", "text": "Look up the hash first. If the feed already knows the file, you may not need to run it at all."},
+   {"t": "[data-r=os]", "text": "Pick a machine that can run the sample: a macro document needs Office, a Linux script needs Linux."},
+   {"t": "[data-r=clicks]", "text": "Many samples wait for a person: Enable Content, Next, OK. Simulated clicks do that for you."},
+   {"t": "[data-r=where]", "text": "Our isolated lab, always. A public sandbox shows the file to the world, the attacker included."},
+   {"t": "[data-t=rep]", "text": "The report: verdict, score, signatures with ATT&CK ids and what was on screen. A thin report means the settings were wrong, not that the file is clean."},
+   {"t": "[data-t=net]", "text": "Network: the names it looked up and the URLs it called. Block a name in the lab firewall, then run it again to prove the block works."},
+   {"t": "[data-t=ioc]", "text": "IOCs: hashes, domains, IPs, paths, Run keys and mutexes in one list, shared with Indicators for this case."}
+  ],
+  "challenges": [
+   {
+    "text": "Detonate INV-30412.docm the right way and save. Which domain does it call?",
+    "hint": "Windows 10 with Office, Network on, Simulated clicks on (the macro needs Enable Content), 180 s. Network shows cdn-update-check.net. Then Save my findings.",
+    "on": {"event": "tool.result", "tool": "sandbox", "data.domains": "~cdn-update-check\\.net"}
+   },
+   {
+    "text": "Run the docm once with the wrong settings, read why the report is thin, then run it right and save.",
+    "hint": "Leave clicks off, or pick Windows 10 with no Office: the report says why it stayed quiet. Then fix the settings and detonate again.",
+    "on": {"event": "tool.result", "tool": "sandbox", "data.lesson": "~INV-30412"}
+   },
+   {
+    "text": "Block cdn-update-check.net in the lab firewall and prove the next stage never arrives. Then save.",
+    "hint": "After a full run, Network: Block in the lab firewall. Detonate again: the DNS answer is blocked and svchost-upd.exe is never written. Save my findings.",
+    "on": {"event": "tool.result", "tool": "sandbox", "data.proven": "~cdn-update-check\\.net"}
+   }
+  ],
+  "seminar": 6
+ },
+ {
+  "id": "intel",
+  "title": "Threat intel lookup",
+  "group": "SOC analyst",
+  "case": "phish",
+  "blurb": "Look up a hash, IP or domain in our own intel: who says it is bad, how sure they are and how old the report is; pivot once, decide Block, Monitor or No action with a reason, and write a TLP-marked note.",
+  "tour": [
+   {"t": "[data-r=q]", "text": "One box for a hash (MD5, SHA-1, SHA-256), an IP, a domain, a URL or an email. A URL or email is looked up by its domain."},
+   {"t": "[data-t=sum]", "text": "Summary: every source with its verdict, confidence, first and last seen and TLP. One feed is not a verdict, and old reports are marked."},
+   {"t": "[data-t=ctx]", "text": "Context: WHOIS, passive DNS, certificates and open ports. Many unrelated names on one IP means shared hosting or a CDN."},
+   {"t": "[data-t=piv]", "text": "Pivot: related indicators around the one you looked up. Click to look one up. Stop at two hops."},
+   {"t": "[data-t=dec]", "text": "Decide: Block, Monitor or No action, each with a one-line reason. Blocks go to the Firewall, proxy, EDR and mail teams as suggestions; nothing changes by itself."},
+   {"t": "[data-t=note]", "text": "Intel note: mark it with TLP, fill it from your decisions and send it to the Report builder. TLP:RED never goes to a team chat."}
+  ],
+  "challenges": [
+   {
+    "text": "Look up kestrel-logistlcs.com. Which sources call it malicious, and since when? Save my findings.",
+    "hint": "Type it in the box and press Look up. The Summary lists Sector ISAC, CERT-In advisory and a community blocklist; first seen 2026-10-30. Then Save my findings.",
+    "on": {"event": "tool.result", "tool": "intel", "data.looked": "~kestrel-logistlcs\\.com"}
+   },
+   {
+    "text": "One IP in this case is a shared CDN. Find it, mark it No action with the reason, and save.",
+    "hint": "news.example sits on 198.51.100.9 (look in the proxy log). Look it up: Context shows many sites on it and a FastEdge CDN WHOIS. Decide: No action, reason, Record. Save my findings.",
+    "on": {"event": "tool.result", "tool": "intel", "data.noaction": "~198\\.51\\.100\\.9\\b"}
+   },
+   {
+    "text": "Pivot from cdn-update-check.net to its IP and the payload hash, decide all three, and write a TLP:AMBER note that names them. Save.",
+    "hint": "Look up cdn-update-check.net, then Pivot to 198.51.100.140 and the ec6403... hash. Record a decision for each. Intel note: TLP AMBER, Fill from my decisions, Save my findings.",
+    "on": {"event": "tool.result", "tool": "intel", "data.tlp": "~^AMBER$", "data.note": "~(?=.*cdn-update-check\\.net)(?=.*198\\.51\\.100\\.140)(?=.*ec6403a4f2d18)"}
+   }
+  ],
+  "seminar": 3
+ },
+ {
+  "id": "memory",
+  "title": "Memory forensics",
+  "group": "Incident responder",
+  "case": "sem-s05-incident-response",
+  "blurb": "Read a memory image with real Volatility 3 plugin names: the process tree, command lines, connections, hidden processes and injected code, then dump what you hand on and confirm it on disk.",
+  "tour": [
+   {"t": "[data-r=host]", "text": "The memory image: which host, when it was captured and by whom. Memory is taken before the plug is pulled, because it is gone at power-off."},
+   {"t": "[data-r=cmd]", "text": "Type real plugin names: windows.info, windows.pstree, windows.cmdline --pid N, windows.netscan, windows.malfind. Tab completes, help lists them."},
+   {"t": "[data-r=out]", "text": "Output comes in the real column order, so what you learn here reads the same in the real tool."},
+   {"t": "[data-t=procs]", "text": "Processes: the tree with the EDR console's flags on each process. Click one to pivot to its command line, DLLs, handles and connections."},
+   {"t": "[data-r=cmp]", "text": "Compare pslist and psscan: pslist walks the kernel's list, psscan searches all memory. A process only psscan finds has exited or was unlinked to hide."},
+   {"t": "[data-t=net]", "text": "Network: every connection with its owner. Outside addresses are marked; click one to check it against the case's intel."},
+   {"t": "[data-t=find]", "text": "Findings and dumps: what you will hand on, with each dump's SHA-256, the intel verdict and whether the same file is on the disk image."},
+   {"t": "[data-r=done]", "text": "Save my findings records them for the hand-in and the Report builder. Dump hashes are shared with the Malware sandbox and Indicators."}
+  ],
+  "challenges": [
+   {
+    "text": "Which process holds the SMB connection from eng-ws14 to the file server fs02? Add it to your findings and save.",
+    "hint": "windows.netscan: 10.50.1.12:445 belongs to px.exe, PID 6790. Its parent is cmd.exe 6344 in s.kale's remote desktop session. Processes tab, click px.exe, Add to findings, then Save my findings.",
+    "on": {"event": "tool.result", "tool": "memory", "data.pids": "~\\b6790\\b"}
+   },
+   {
+    "text": "One process is in psscan but not in pslist. Find it, add it to your findings and save. What did it download?",
+    "hint": "Tick Compare pslist and psscan: powershell.exe 6511 shows in red. It exited at 22:58:31 and its socket to 203.0.113.140:80 is still in memory. windows.cmdline --pid 6511 shows the r.zip download.",
+    "on": {"event": "tool.result", "tool": "memory", "data.hidden": "~\\b6511\\b"}
+   },
+   {
+    "text": "Dump px.exe's file from memory and prove it is the same file as on the disk image. Then save.",
+    "hint": "windows.dumpfiles --pid 6790 recovers px.exe from the file cache. Its SHA-256 matches C:\\Users\\Public\\r\\px.exe in the disk image: the console says Confirmed on disk. locker.exe is only partly cached, so hash that one from the disk.",
+    "on": {"event": "tool.result", "tool": "memory", "data.confirmed": "~px\\.exe"}
+   }
+  ],
+  "seminar": 6
+ },
+ {
+  "id": "disk",
+  "title": "Disk forensics",
+  "group": "Incident responder",
+  "case": "sem-s05-incident-response",
+  "blurb": "Open a disk image the right way: verify its hash, read the file system and its NTFS times, find what ran, what was deleted and what will start again, and tag it into the timeline.",
+  "tour": [
+   {
+    "t": "[data-r=info]",
+    "text": "The acquisition note: the image, who collected it and when, the host's time zone, and the SHA-256 they wrote on the form."
+   },
+   {
+    "t": "[data-r=verify]",
+    "text": "Verify hash comes first. The other tabs stay locked until this copy matches the form, because findings from an unverified copy won't stand up."
+   },
+   {
+    "t": "[data-r=rw]",
+    "text": "Mount read-write is refused on purpose: mounting a disk changes it, and then its hash no longer matches."
+   },
+   {
+    "t": "[data-t=fs]",
+    "text": "File system: folders on the left, files on the right with the four NTFS times, MACB. Deleted files are grey. Incident window shows only what changed that night."
+   },
+   {
+    "t": "[data-t=art]",
+    "text": "Artefacts: Prefetch shows what ran, the Registry shows Run keys, UserAssist and USB devices, then browser history, the Recycle Bin and the USN journal."
+   },
+   {
+    "t": "[data-t=file]",
+    "text": "Open a file to compare its $STANDARD_INFORMATION and $FILE_NAME times. When the created times disagree, someone probably faked them."
+   },
+   {
+    "t": "[data-t=tags]",
+    "text": "The star tags an item. Tagged items go into the Merged timeline as disk:HOST, beside the logs, in UTC."
+   },
+   {
+    "t": "[data-r=done]",
+    "text": "Save my findings records what you tagged, for the hand-in and the Report builder."
+   }
+  ],
+  "challenges": [
+   {
+    "text": "Verify the image, then tag the zip file the attacker downloaded onto eng-ws14 and save. When did it land, in UTC?",
+    "hint": "Image tab: Verify hash. File system: click Public and star r.zip. Its created time is 22:58:14 UTC, two seconds after PowerShell started. Then Save my findings.",
+    "on": {
+     "event": "tool.result",
+     "tool": "disk",
+     "data.tags": "~\\|f:[^,]*\\\\r\\.zip"
+    }
+   },
+   {
+    "text": "Three things start at every sign-in on eng-ws14: two Run keys and one file in a Startup folder. Tag only the attacker's one and save.",
+    "hint": "Artefacts, Registry, Show Run keys: both were written months ago and point at Windows and the CAD licence agent. Then File system: s.kale's Startup folder has a script made at 23:23:55 that night. Open it, read what it starts, tag it.",
+    "on": {
+     "event": "tool.result",
+     "tool": "disk",
+     "data.tags": "~^(?!.*SecurityHealth)(?!.*SolidCAD Licence)(?=.*Startup[^,]*WinUpdCheck\\.cmd)"
+    }
+   },
+   {
+    "text": "Find the script s.kale deleted to the Recycle Bin, tag it and save, so it appears in the Merged timeline at the right time.",
+    "hint": "Artefacts, Recycle Bin: steps.ps1 was deleted at 23:26:30 UTC. Open its content file to read it, star the row, save. In the Merged timeline it sits after the Run key was written.",
+    "on": {
+     "event": "tool.result",
+     "tool": "disk",
+     "data.tags": "~rb:[^,]*steps\\.ps1"
+    }
+   }
+  ],
+  "seminar": 6
+ },
+ {
   "id": "regex",
   "title": "Regex tester",
   "group": "Penetration tester",
@@ -2364,6 +2538,192 @@
      "event": "tool.message",
      "tool": "netemu",
      "text": "~^Frame \\d+: Echo \\(ping\\) request"
+    }
+   }
+  ]
+ },
+ {
+  "id": "directory",
+  "title": "Directory admin",
+  "group": "Security engineer",
+  "case": "insider",
+  "blurb": "Where access fixes are made: find a user, disable a leaver, take someone out of a group, reset a password, and set Group Policy on the right OU. Every change writes its Windows event, and the attack paths recompute.",
+  "tour": [
+   {
+    "t": "[data-r=find]",
+    "text": "Find a user, group or computer by name, title or department. The tree shows the domain, its OUs and the GPOs linked to each."
+   },
+   {
+    "t": "[data-t=obj]",
+    "text": "Object: a user's groups (direct and through nesting), last logon and manager, with Disable, Reset password, Add to group and Move."
+   },
+   {
+    "t": "[data-t=gp]",
+    "text": "Group Policy: create a GPO, set one of about 40 security settings, link it to an OU, enforce it."
+   },
+   {
+    "t": "[data-t=rs]",
+    "text": "Resulting policy: pick a computer and a user and see which GPO won each setting. Domain first, then OUs top down; the later wins, enforced wins over all below."
+   },
+   {
+    "t": "[data-t=log]",
+    "text": "Change log: the Windows event each change writes on the domain controller (4725 disabled, 4728 added, 5136 GPO link), ready for the SIEM."
+   },
+   {
+    "t": "[data-t=rk]",
+    "text": "Recheck paths: who outside the admin team can still reach Domain-Admins, before and after your changes."
+   }
+  ],
+  "challenges": [
+   {
+    "text": "Which groups let r.menon reach the source repositories? Open his account.",
+    "hint": "Type menon in the find box and click r.menon. Member of lists Repo-All-Read and Repo-Firmware-Write.",
+    "on": {
+     "event": "tool.message",
+     "tool": "directory",
+     "text": "~^r\\.menon: enabled"
+    }
+   },
+   {
+    "text": "r.menon is leaving and his account still works. Disable it, and read why you don't delete it.",
+    "hint": "Open r.menon and press Disable. The message explains disable, don't delete.",
+    "on": {
+     "event": "tool.message",
+     "tool": "directory",
+     "text": "~^Disabled r\\.menon\\."
+    }
+   },
+   {
+    "text": "Block USB storage on Engineering workstations only, prove it in Resulting policy (eng-ws57 yes, it-img01 no), and save.",
+    "hint": "Group Policy: create Engineering USB block, set Removable storage: All removable storage classes: deny all access to Enabled, link it at Workstations / Engineering (not the domain). Resulting policy for eng-ws57, then it-img01. Save my changes.",
+    "on": {
+     "event": "tool.result",
+     "tool": "directory",
+     "data.usb_scope": "~^Engineering only$"
+    }
+   }
+  ]
+ },
+ {
+  "id": "waf",
+  "title": "WAF rules",
+  "group": "Security engineer",
+  "case": "web01",
+  "blurb": "Write web application firewall rules in the real ModSecurity syntax, replay a day of real customers and the known attacks through them, and see the cost of false positives before you switch to Blocking.",
+  "tour": [
+   {
+    "t": "[data-r=engine]",
+    "text": "Mode: Detection only logs what would be blocked; Blocking returns 403. Always replay real traffic in Detection only first."
+   },
+   {
+    "t": "[data-r=pl]",
+    "text": "Paranoia level for the base rules: 1 catches the obvious, 3 is strict and blocks names like O'Brien."
+   },
+   {
+    "t": "[data-r=text]",
+    "text": "my-rules.conf: SecRule VARIABLES \"@operator argument\" \"id:...,phase:2,deny,status:403,msg:'...'\". Check syntax shows errors the way the real engine does."
+   },
+   {
+    "t": "[data-t=rep]",
+    "text": "Replay good.log (real customers) and attacks.log through the rules. Two counters: attacks stopped and customers blocked."
+   },
+   {
+    "t": "[data-t=try]",
+    "text": "Send one request through the WAF and see which rules match and the anomaly score (blocks at 5)."
+   },
+   {
+    "t": "[data-t=ex]",
+    "text": "Exclusions: take one argument out of one rule (SecRuleUpdateTargetById) instead of lowering the level for everything."
+   },
+   {
+    "t": "[data-t=exp]",
+    "text": "Export the rule file and a change note: what, why, how tested, how to roll back."
+   }
+  ],
+  "challenges": [
+   {
+    "text": "Replay attacks.log in Detection only. Which rule catches the login bypass?",
+    "hint": "Replay tab, attacks.log, Replay. The message names the rule for /login: 942100, SQL injection.",
+    "on": {
+     "event": "tool.message",
+     "tool": "waf",
+     "text": "~^Replay \\(detection only\\) of attacks\\.log"
+    }
+   },
+   {
+    "text": "Paranoia 3 blocks O'Brien at checkout. Add the right exclusion, keep level 3, and save.",
+    "hint": "Set level 3 and replay good.log: rule 942490 on ARGS:surname. Exclusions: 942490 and surname, Add. Save my rules.",
+    "on": {
+     "event": "tool.result",
+     "tool": "waf",
+     "data.exclusions": "~942490;ARGS:surname"
+    }
+   },
+   {
+    "text": "Stop .php uploads in Blocking mode: the upload attack gets 403 and no customer in good.log is blocked. Save.",
+    "hint": "Add SecRule FILES \"@rx \\.php\\d?$\" \"id:1001,phase:2,deny,status:403,log,msg:'No PHP uploads'\". Replay good.log in Detection only, switch to Blocking, replay attacks.log and good.log, Save my rules.",
+    "on": {
+     "event": "tool.result",
+     "tool": "waf",
+     "data.proof": "~^upload blocked, 0 customers blocked$"
+    }
+   }
+  ]
+ },
+ {
+  "id": "certs",
+  "title": "Certificates and TLS",
+  "group": "Security engineer",
+  "case": "phish",
+  "blurb": "Connect with openssl and read a certificate chain, spot expired, wrong-name, self-signed and missing-intermediate certificates, hunt lookalikes in Certificate Transparency logs, and renew with a small CA of your own.",
+  "tour": [
+   {
+    "t": "[data-r=cmd]",
+    "text": "Type openssl s_client -connect HOST:443 -servername HOST, or openssl x509 -in HOST.pem -text -noout. The output has the real shape."
+   },
+   {
+    "t": "[data-t=chain]",
+    "text": "Chain: leaf, intermediate and root as cards, with red marks for expired, wrong name, self-signed, missing intermediate, weak key or revoked."
+   },
+   {
+    "t": "[data-t=ct]",
+    "text": "CT search: every public certificate is logged. Search the brand to find lookalike domains, and send any to the Threat intel lookup."
+   },
+   {
+    "t": "[data-t=ca]",
+    "text": "Small CA: make a root and an issuing CA, a CSR, sign it, install it on a server, revoke it and publish the CRL."
+   },
+   {
+    "t": "[data-t=exp]",
+    "text": "Expiry board: every certificate in the case sorted by days left, with its owner."
+   }
+  ],
+  "challenges": [
+   {
+    "text": "Connect to the lookalike kestrel-logistlcs.com. Who issued its certificate, and does it verify?",
+    "hint": "openssl s_client -connect kestrel-logistlcs.com:443 -servername kestrel-logistlcs.com. It verifies: a free domain-validated CA issued it on 30 October. A padlock is not trust.",
+    "on": {
+     "event": "tool.message",
+     "tool": "certs",
+     "text": "~^kestrel-logistlcs\\.com: verify OK"
+    }
+   },
+   {
+    "text": "In the CT logs, mark the two lookalike certificates that are the attacker's, and save.",
+    "hint": "CT search: kestrel. Both were logged on 30 October by the same free CA, the day the lookalike domain was registered. Tick kestrel-logistlcs.com and kestrel-logistics-billing.com, then Save my findings.",
+    "on": {
+     "event": "tool.result",
+     "tool": "certs",
+     "data.ct_marked": "~^\\[\"kestrel-logistics-billing\\.com\",\"kestrel-logistlcs\\.com\"\\]$"
+    }
+   },
+   {
+    "text": "The intranet certificate expires in under 3 days. Renew it from your own issuing CA (397 days or less), install it, reconnect and save.",
+    "hint": "Small CA: Make the root, Make the intermediate, common name intranet.kestrel.lan, Make CSR, Sign the CSR with the intermediate for 397 days, Install on intranet.kestrel.lan. Reconnect, then Save my findings.",
+    "on": {
+     "event": "tool.result",
+     "tool": "certs",
+     "data.proof": "~^intranet\\.kestrel\\.lan valid"
     }
    }
   ]

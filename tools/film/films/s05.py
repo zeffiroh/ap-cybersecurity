@@ -64,21 +64,53 @@ Decisions needed today
 TECHNICAL ANNEX: timeline (timeline.sql), ATT&CK map (attack-map.txt), custody (custody.csv)
 """
 
+def sections(text):
+    out, cur, prev = [], "", ""
+    for line in text.splitlines(keepends=True):
+        top = line.strip() and not line.startswith(" ")
+        if cur and top and (not prev.strip() or prev.startswith(" ")):
+            out.append(cur)
+            cur = ""
+        cur += line
+        prev = line
+    out.append(cur)
+    return out
+
+
+def rows(text, *cuts):
+    lines = text.splitlines(keepends=True)
+    edges = [0, *cuts, len(lines)]
+    return ["".join(lines[a:b]) for a, b in zip(edges, edges[1:])]
+
+
+def talk_and_type(parts, lines, cps=60):
+    parts = sections(parts) if isinstance(parts, str) else parts
+    assert len(parts) == len(lines), (len(parts), len(lines))
+    out = []
+    for line, part in zip(lines, parts):
+        out += [after(line), write(part, cps=cps)]
+    return out
+
+
 scenes = [
  chapter("Opening"),
  files_window(),
  say("Welcome to Incident response. This is the seminar where everything comes together. Garnet Precision Engineering makes parts in Chakan, near Pune. Just after midnight on Saturday the seventh of November 2026, the helpdesk logs that the engineering CAD files won't open, and every folder has a new file called RESTORE-FILES.txt. That's ransomware."),
  {"point": [0.45, 0.3], "in": "files", "secs": 1.0},
- say("This is what the incident team collected: the VPN log, Windows event logs from the design workstation eng-ws14 and the file server fs02, a process export, and saved output from Volatility, Hayabusa and Velociraptor. Over the next twenty minutes we take custody, rebuild the night on one timeline, follow the attacker through the process tree and memory, name every step in ATT&CK, and write the report. Everything you'll see is real software on a real Linux machine."),
+ say("This is what the incident team collected: the VPN log, Windows event logs from the design workstation eng-ws14 and the file server fs02, a process export, and saved output from Volatility, Hayabusa and Velociraptor. In this video we take custody, rebuild the night on one timeline, follow the attacker through the process tree and memory, name every step in ATT&CK, and write the report. Everything you'll see is real software on a real Linux machine."),
  close("files"),
  term,
 
  chapter("1. Take custody of the evidence"),
  say("Step one: take custody of the evidence. If this case ever reaches the police, an insurer or a court, someone will ask whether the evidence was changed after you received it. Two things answer that. Hashes, the fingerprint of each file. And a chain of custody, a log of who handled which file, when, and what its hash was. sha256sum fingerprints every file we received, and tee saves the list."),
- cmd("find . -type f ! -name '*.py' ! -name '*.sql' ! -name 'custody*' | sort | xargs sha256sum | tee custody-hashes.txt | cut -c1-16,65-", 3.5),
+ cmd("find . -type f ! -name '*.py' ! -name '*.sql' ! -name 'custody*' | sort | xargs sha256sum | tee custody-hashes.txt | cut -c1-16,65-", 3.5, cps=34),
  after("Sixteen files, each with a hash. If anyone changes even one byte later, its hash changes completely. Now the custody log: who received what, and when."),
  edit("custody.csv"),
- write(CUSTODY, cps=40),
+ *talk_and_type(rows(CUSTODY, 1, 3), [
+  "One row per file or group of files: the time in UTC, the file, its hash, what was done with it, and by whom.",
+  "The VPN log and the event logs, received from IT.",
+  "The memory output from the incident team, and the ransom note, opened read-only.",
+ ]),
  save_note(),
  close("note"),
  clear,
@@ -96,7 +128,7 @@ scenes = [
  chapter("3. Rebuild the night on one timeline"),
  say("Step three: rebuild the night on one timeline. Every system keeps its own log, and none tells the whole story. This saved DuckDB script reads the VPN log, every Windows event log and the file server's process export, turns each into the same three columns, time, source and event, and sorts them together."),
  edit("timeline.sql", "code", (120, 60, 1700, 960)),
- wait(5),
+ wait(2),
  after("Three views, one per kind of log, then one query that joins them and keeps 22:40 on Friday to one in the morning. The VPN log and Windows both use UTC, so they line up directly."),
  close("code"),
  cmd("duckdb < timeline.sql", 5),
@@ -108,9 +140,9 @@ scenes = [
  chapter("4. The process tree, from a shell to the keys"),
  say("Step four: the process tree. Every program has a parent, and the tree shows who started what. The same short Python script we used in the foundation seminar builds it from the process export, one machine at a time. First the workstation."),
  cmd("python3 tree.py eng-ws14", 4),
- after("Under s.kale's remote desktop session, one cmd window starts everything: whoami, net group, nltest, then a hidden PowerShell that downloads r.zip and unpacks it to C:\\Users\\Public. Then rundll32 with comsvcs.dll MiniDump 724: a tool already on every Windows machine, used to copy the memory of process 724, which is lsass. Then nt.exe reads that dump, and px.exe connects to 10.50.1.12, the file server, as adm.rjoshi, with a hash instead of a password. Now the file server."),
+ after("Under s.kale's remote desktop session, one cmd window starts everything: whoami, net group, nltest, then a hidden PowerShell that downloads r.zip and unpacks it in the Public folder. Then rundll32 with comsvcs.dll MiniDump 724: a tool already on every Windows machine, used to copy the memory of process 724, which is lsass. Then nt.exe reads that dump, and px.exe connects to 10.50.1.12, the file server, as adm.rjoshi, with a hash instead of a password. Now the file server."),
  cmd("python3 tree.py fs02", 4),
- after("The backup agent at 21:00 is normal. At 23:20 WinUpdSvc starts as SYSTEM, copies locker.exe from the workstation, deletes the shadow copies, turns off boot recovery, and runs the locker on D:\\Shares."),
+ after("The backup agent at 21:00 is normal. At 23:20 WinUpdSvc starts as SYSTEM, copies locker.exe from the workstation, deletes the shadow copies, turns off boot recovery, and runs the locker on the Shares folder of the D drive."),
  clear,
 
  chapter("5. Memory, what the RAM remembered"),
@@ -126,30 +158,47 @@ scenes = [
  cmd("cut -d, -f1,2,3,6 captured/hayabusa-fs02.csv | column -s, -t | cut -c1-140", 3.5),
  after("A network logon with NTLM from the workstation, admin rights, and six seconds later a new service installed from a suspicious path. Hayabusa calls that remote service creation with the pass-the-hash pattern. Then the shadow copies, boot recovery, a program in ProgramData, and a mass rename: 1,842 files in sixty seconds. Now Velociraptor's list of services."),
  cmd("cut -d, -f1,3,5,7 captured/velociraptor-fs02-services.csv | column -s, -t", 3),
- after("Every service was created in March 2025 except one: WinUpdSvc, created at 23:20:09 on the night. A name that sounds like Windows Update, a program in C:\\Windows, and running as LocalSystem. And Microsoft Defender is stopped."),
+ after("Every service was created in March 2025 except one: WinUpdSvc, created at 23:20:09 on the night. A name that sounds like Windows Update, a program in the Windows folder, and running as LocalSystem. And Microsoft Defender is stopped."),
  clear,
 
  chapter("7. Map the attack to ATT&CK"),
  say("Step seven: map the attack to ATT&CK. MITRE ATT&CK gives each attacker behaviour a shared name and number, so a reader at the insurer or at CERT-In knows exactly what you mean. One line per step on the timeline: the time, the technique, and the evidence that proves it."),
  edit("attack-map.txt", "note", (60, 60, 1800, 940)),
- write(ATTACK, cps=44),
+ *talk_and_type(rows(ATTACK, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10), [
+  "Three columns: the time, the technique, and the evidence.",
+  "The way in: valid credentials on an external remote service, the VPN, with no MFA.",
+  "Remote desktop to the workstation.",
+  "Discovery: who am I, who are the domain admins, where are the domain controllers.",
+  "The download of the attacker's tools.",
+  "Credential dumping from lsass.",
+  "Pass the hash, with adm.rjoshi's stolen hash.",
+  "A new Windows service on the file server.",
+  "Inhibit system recovery: the shadow copies and boot recovery.",
+  "The encryption itself, 1,842 files.",
+  "And the last line is honest. The exfiltration is a claim. 1.84 gigabytes leaving in s.kale's VPN session supports it, but we still have to confirm it.",
+ ]),
  save_note(),
- after("Nine techniques, each with its proof. The last line is honest: the exfiltration is a claim, and 1.84 gigabytes leaving in s.kale's VPN session supports it, but we still have to confirm it."),
  close("note"),
  clear,
 
  chapter("8. Decide under pressure"),
  say("Step eight: decide under pressure. Responders make calls before they have all the facts, and every call costs time. On the course site the tabletop puts you in the incident lead's chair. Here are the moments it puts you through."),
  cmd("jq -r '.nodes[] | \"\\(.title)  \\(.text)\"' tabletop-garnet-ransomware.json | cut -c1-160", 4),
- after("Play it once as the incident lead and once as the managing director. The lessons that matter most: isolate, don't switch off, because memory is evidence; close the way in before you restore; and start the CERT-In clock when you noticed."),
+ after("Play it once as the incident lead and once as the managing director. The lessons that matter most. Isolate, don't switch off, because memory is evidence. Close the way in before you restore. And start the CERT-In clock when you noticed, at 00:31 UTC."),
+ after("On the course site, you then make the first call for real, in the EDR console. You isolate eng-ws14 and fs02, kill the attacker's four processes, and quarantine the four files that would start it all again at the next boot."),
  clear,
 
  chapter("9. Executive summary and technical annex"),
  say("Step nine: one report, two readers. The summary is for the managing director: half a page, no jargon, ending with the decisions needed today. The rest is the technical annex for IT, the insurer and CERT-In."),
  edit("report.txt"),
- write(REPORT, cps=40),
+ *talk_and_type(rows(REPORT, 1, 7, 8, 13), [
+  "The summary starts with who it's for.",
+  "Then what happened, in five plain lines. No technique numbers, no hashes, nothing the managing director has to look up.",
+  "Then the decisions needed today.",
+  "Five of them, each one a yes or no: the restore, MFA, the passwords, the CERT-In report, and no contact with the attackers without advice.",
+  "And the technical annex, which points to the timeline, the ATT&CK map and the custody log we built today.",
+ ]),
  save_note(),
- after("No technique numbers, no hashes, nothing the managing director has to look up. The annex points to the timeline, the ATT&CK map and the custody log we built today."),
  close("note"),
  clear,
 

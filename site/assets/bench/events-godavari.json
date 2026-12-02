@@ -1,0 +1,186 @@
+{
+ "program": "events",
+ "title": "Godavari Freight: a password guesser, a new admin and two decoys",
+ "level": "Beginner",
+ "org": "Godavari Freight Carriers, a trucking company in Nagpur with 41 lorries and one Windows dispatch server",
+ "intro": "Tuesday 24 November, 10:05. The route board on DISPATCH-SRV01 is slow, and dispatch has seen a user called support_tmp that nobody made. Prakash in IT exported the server's three event logs. Read them the way an analyst does, by event ID and text, tell the outsider's events from the company's own, and give Prakash one filter that shows everything the outsider did.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to type and where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how to filter. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the filter check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Event viewer on the bench",
+   "walk": "Press Open the Event viewer at the top of this window. It opens on Godavari's three logs, not on a case, with the Security log picked. Read README.txt in the Evidence list below first: it is Prakash's ticket and says what is normal on this server.",
+   "task": "Open the Event viewer on Godavari's logs and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "fails",
+   "title": "Count the failed sign-ins",
+   "walk": "In the Event viewer, Security is picked on the left. Type 4625 in Event IDs and press Filter: the line under the boxes says how many events match. Click any row, then the Details tab: IpAddress is where the attempt came from. Now type 203.0.113.77 in Text contains as well and press Filter again.",
+   "task": "Count the failed sign-ins in the Security log, and how many of them came from the address outside the office.",
+   "hint": "Event 4625 means 'An account failed to log on'. Text contains searches the message and every field in Details, so an IP address works there.",
+   "ask": [
+    {
+     "q": "How many failed sign-ins (event 4625) are in the Security log?",
+     "h": [
+      "9cee2304bd633d42c35db17c1427a273668bd3166487f924216d807a566a8e73",
+      "d59eced1ded07f84c145592f65bdf854358e009c5cd705f5215bf18697fed103"
+     ]
+    },
+    {
+     "q": "How many of them came from 203.0.113.77?",
+     "h": [
+      "2c43ee159412327e7a3d372fea54985798f8eb4df86db878cd063ae11e56f093",
+      "7a61b53701befdae0eeeffaecc73f14e20b537bb0f8b91ad7c2936dc63562b25",
+      "ee0d8e38580a98fe0a5a1dc778d661ac0436bd584ce835a46389d8117f92d6c2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "inside",
+   "title": "Find the sign-in that worked",
+   "walk": "Change Event IDs to 4624, keep 203.0.113.77 in Text contains, and press Filter. Two rows are left. The list is newest first, so the lower row is the earlier one. Click it and read Account Name and Logon Type in the General tab's message.",
+   "task": "Find the first account the outsider signed in to successfully, and the kind of sign-in it was.",
+   "hint": "Event 4624 means 'An account was successfully logged on'. Logon type 10 is Remote Desktop; type 3 is a network share; type 5 is a service starting.",
+   "ask": [
+    {
+     "q": "Which account did 203.0.113.77 sign in to first?",
+     "h": [
+      "042e959ae39bacdf073f5325d936edaf549053e3108de820d10c3855aeb4b544",
+      "2ab17386cceb7ce6fb8afdc97b2a1879d3528c5913deb415e06e3d2723187b8c"
+     ]
+    },
+    {
+     "q": "What logon type was it? Give the number.",
+     "h": [
+      "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+      "e4432baa90819aaef51d2a7f8e148bf7e679610f3173752fabb4dcb2d0f418d3"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "account",
+   "title": "See what the outsider changed",
+   "walk": "Clear Text contains. Type 4720 in Event IDs and press Filter, click the row and read New Account in the message. Then type 4732 and press Filter: the message names the member added and the group.",
+   "task": "Find the account the outsider created and the group it was put in.",
+   "hint": "4720 is 'A user account was created'. 4732 is 'A member was added to a security-enabled local group'. The Subject in each is who did it.",
+   "ask": [
+    {
+     "q": "What is the name of the new account?",
+     "h": [
+      "7e1ab2e47812806016f37179c60ed3e3cc8c4ba12146a97f33d680be36351e04",
+      "b9316cbc6738fbb9302ea7fe3131783f799de867b021f4747edc80cece68fc74"
+     ]
+    },
+    {
+     "q": "Which group was it added to?",
+     "h": [
+      "3c530c2f44b31d186782cdbee8a0b0a815350ea53d4cb7b9782ec9daad16b6c7",
+      "8440f9f4505508f0cff7912abd9a8d69f985688ea64537bd81989920f71b009f",
+      "89ebde3f3d36ad1d541f603e95cda1126fd89c9640190bb1efbd9bdc42de2ea0",
+      "dbe46739e6f49cf6fd567b8d6473359e62da41953c7ba163f50d4b749ded74ba"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "service",
+   "title": "Find what keeps it coming back",
+   "walk": "Click System in the list of logs on the left. Type 7045 in Event IDs and press Filter. Two services were installed. Click the one installed at 02:12 on 24 November and read Service Name and Service File Name.",
+   "task": "In the System log, find the service the outsider installed during the night and the program it runs.",
+   "hint": "7045 is 'A service was installed in the system'. Real programs live under C:\\Program Files or C:\\Windows. C:\\Users\\Public is a folder every user can write to.",
+   "ask": [
+    {
+     "q": "What is the name of the service installed at 02:12?",
+     "h": [
+      "ad8d6552d34d2bd6b6e42aeb97780ba6c1da4be3e9cb04c55934ecc826b04a7b",
+      "cdd37fd215ebb86317614517e2614b4a94d342a2c4f758fdb3fe4ba5a4953913"
+     ]
+    },
+    {
+     "q": "Which program does it run? Give the full path.",
+     "h": [
+      "73e464619fa4e6ce833397dcaf984b3255e3451a05001fd2d5be5b879330ab42"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Prove the decoys are the company's own",
+   "walk": "Click Security again. Type 4625 in Event IDs and ramesh.k in Text contains, then press Filter. Click a row and read IpAddress and the time, then compare with README.txt. Then go back to System, filter 7045, and click the GPS Tracker Agent row: read the folder in Service File Name and the time, and compare with change CHG-118 in README.txt.",
+   "task": "Show that ramesh.k's failed sign-ins and the GPS Tracker Agent service are the company's own, not the attack.",
+   "hint": "A few failures from an office PC right after a password reset is a person mistyping. A service installed from Program Files at the time a change ticket says is the change. Check both against the ticket anyway.",
+   "ask": [
+    {
+     "q": "From which address did ramesh.k's failed sign-ins come?",
+     "h": [
+      "85512b03f1bf8ca139c9aa3df6a33eda794d40f5fe466ad74246b6c64b189bff"
+     ]
+    },
+    {
+     "q": "Which folder does the GPS Tracker Agent run from?",
+     "h": [
+      "5e724e77c5d3c09a863a985781423ccd675d0d51985d2298ef4161bfa32b6e16",
+      "87f5fb24b020b017b1c953748e74b9999f70ac9e1bcb4dcd672afd37347f4ac7",
+      "b026947f539e52285e15992e14dba938125caa8bbe41b134dcf3f188e466e0c0"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Prove it: the outsider's footprint in one filter",
+  "walk": "First mark the attack's key events: click each one, then Mark as evidence under its details. In Security: the 4720 that created dispatch.admin and the 4732 that put it in a group. In System: the 7045 that installed FleetSync Helper. Not ramesh.k's password reset and not the GPS Tracker Agent: those are normal. Then click Security on the left. Clear Event IDs, leave every level box unticked, type 203.0.113.77 in Text contains and press Filter. The line under the boxes should say Filtered: showing 39 of 53 events: 37 failed guesses and 2 sign-ins, the second one as support_tmp. That last Filter is what the bench checks, with the events you marked.",
+  "task": "In the Security log, filter to every event that names the outsider's address and nothing else, so Prakash can send the list to the police and CERT-In. Press Filter last on that filter. Mark the attack's key events as evidence first: the new account, its group change and the service it installed.",
+  "hint": "An IP address is in the message and in the IpAddress field of each sign-in event, so Text contains finds them all. Adding an event ID would hide some of them.",
+  "done": "That is the footprint: 37 guesses, then sign-ins as dispatch.admin and as the new support_tmp. Next a real team: disables support_tmp, resets dispatch.admin's password and turns on MFA, stops and deletes the FleetSync Helper service and keeps C:\\Users\\Public\\fsh.exe as evidence, takes Remote Desktop off the internet (VPN only), blocks 203.0.113.77, and reports to CERT-In within 6 hours of noticing, because unauthorised access to a computer system is on CERT-In's list.",
+  "checks": [
+   {
+    "at": "file",
+    "eq": "eventlogs/Security.jsonl",
+    "why": "The last filter wasn't on the Security log. Click Security on the left and filter again."
+   },
+   {
+    "at": "n",
+    "eq": 39,
+    "why": "The last filter doesn't show exactly the outsider's events. Clear Event IDs and the level boxes, search the text for the outsider's address only, and press Filter."
+   },
+   {
+    "at": "marked",
+    "has": [
+     "Security|88144",
+     "Security|88145",
+     "System|88158"
+    ],
+    "why": "Not every key event is marked as evidence: the 4720 that made dispatch.admin, the 4732 that added it to a group, and the 7045 that installed FleetSync Helper."
+   },
+   {
+    "at": "marked",
+    "lacks": [
+     "Security|88103",
+     "System|88155",
+     "System|88156"
+    ],
+    "why": "A normal event is marked: ramesh.k's password reset or the GPS Tracker Agent. Unmark it."
+   }
+  ]
+ },
+ "id": "events-godavari",
+ "files": [
+  "README.txt",
+  "eventlogs/Application.jsonl",
+  "eventlogs/Security.jsonl",
+  "eventlogs/System.jsonl"
+ ]
+}

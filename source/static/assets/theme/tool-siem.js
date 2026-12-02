@@ -222,7 +222,7 @@
 
   function index(files) {
     var names = Object.keys(files || {}).filter(function (n) { return typeof files[n] === "string" && files[n].indexOf("\u0000") < 0; }).sort();
-    var picked = names.filter(function (n) { return LOGS.test(n) || looksLikeLog(files[n]); });
+    var picked = names.filter(function (n) { return !/(^|\/)disk\/[^\/]+\.json$/i.test(n) && (LOGS.test(n) || looksLikeLog(files[n])); });
     var year = guessYear(picked.map(function (n) { return files[n]; }));
     var events = [], sources = [], seq = 0;
     picked.forEach(function (name) {
@@ -1443,10 +1443,19 @@
       r("msg").textContent = text;
       draw();
       setTab(res.table ? (tab === "viz" || (tr && tr.viz) ? "viz" : "stats") : "events");
-      last = { q: q, n: res.n, files: res.sources, lang: lang };
+      last = { q: q, n: res.n, files: res.sources, lang: lang, values: distinct(res.table ? res.rows : res.timeline, res.table ? (res.cols || []) : ["host", "source", "sourcetype", "src_ip", "clientip", "user"]) };
       if (ctx.emit) ctx.emit("result", last, "SIEM search: " + q + " (" + res.n + ")");
       if (r("save")) r("save").disabled = false;
       remember();
+    }
+    function distinct(rows, cols) {
+      var out = {};
+      cols.forEach(function (c) {
+        var seen = [];
+        rows.slice(0, 500).forEach(function (r) { var v = r && r[c]; if (v == null || v === "") return; v = String(v); if (seen.indexOf(v) < 0) seen.push(v); });
+        out[c] = seen;
+      });
+      return out;
     }
     function addAndRun(term) {
       if (lang === "kql") {

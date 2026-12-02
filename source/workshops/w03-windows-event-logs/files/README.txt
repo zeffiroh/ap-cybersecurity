@@ -7,7 +7,8 @@ vandana.k               Vandana Kulkarni, branch manager, the PC's normal user
 itadmin                 the IT vendor's local admin account on this PC
 
 At 15:05 IST Vandana found she could not open the core banking client and saw a new user on the sign-in screen.
-IT exported the Windows Security log from mgr-pc01 before anyone touched it.
+The PC sends every Security event to the society's log server as it happens. IT exported mgr-pc01's events from the log
+server, so what was on the PC itself does not matter.
 
 What you have:
   eventlogs/Security.jsonl   Windows Security log from mgr-pc01, 20 Nov (one event per line)

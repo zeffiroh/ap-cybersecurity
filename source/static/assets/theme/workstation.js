@@ -64,12 +64,19 @@
     rdp: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M9 9l2 2 4-4"/>',
     expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
-    bench: '<path d="M2 20h20M4 20v-4h16v4"/><rect x="5" y="9" width="6" height="7" rx="1"/><path d="M14 16v-5h5v5M16.5 11V8M7 12h2"/>'
+    bench: '<path d="M2 20h20M4 20v-4h16v4"/><rect x="5" y="9" width="6" height="7" rx="1"/><path d="M14 16v-5h5v5M16.5 11V8M7 12h2"/>',
+    disk: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="11" r="4"/><path d="M12 11l3 3"/><path d="M6 16.5h.01"/>',
+    memory: '<rect x="6" y="6" width="12" height="12" rx="1"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    sandbox: '<path d="M4 8h16v12H4z"/><path d="M4 8l3-4h10l3 4"/><path d="M12 11v5M10 13.5h4"/>',
+    intel: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20"/><path d="M10 7v3l2 2"/>',
+    directory: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 7v4M5 16v-3h14v3"/>',
+    waf: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M4 9h16M4 14h16M9 5v4M15 9v5M10 14v6"/>',
+    certs: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M7 8h7M7 11h5"/><circle cx="16" cy="15" r="3"/><path d="M14.5 17.5L13 22l3-1.5 3 1.5-1.5-4.5"/>'
   };
   var TINT = { terminal: "#2b2f36", files: "#d89a2b", mail: "#2d74c4", chat: "#3a9d6a", notes: "#c9a227", help: "#5d6b7a", text: "#7a8796",
-    packets: "#1f7a8c", events: "#6a4c93", siem: "#c0392b", alerts: "#d35400", shield: "#2c5f8a", flame: "#b03a2e", gear: "#4a5a6a", cloud: "#2980b9", target: "#7d3c98", scales: "#5b6c3a", folder: "#d89a2b", ticket: "#16a085", rack: "#34495e", rdp: "#1e5aa8", net: "#2c7a7b", bench: "#8a5a2b" };
+    packets: "#1f7a8c", events: "#6a4c93", siem: "#c0392b", alerts: "#d35400", shield: "#2c5f8a", flame: "#b03a2e", gear: "#4a5a6a", cloud: "#2980b9", target: "#7d3c98", scales: "#5b6c3a", folder: "#d89a2b", ticket: "#16a085", rack: "#34495e", rdp: "#1e5aa8", net: "#2c7a7b", bench: "#8a5a2b", disk: "#5a4a3a", memory: "#3d5a80", sandbox: "#8e3b46", intel: "#6b4f9e", directory: "#2f6f4f", waf: "#a0522d", certs: "#b8860b" };
   var GROUP_ICON = { "SOC analyst": "shield", "Incident responder": "flame", "Security engineer": "gear", "Cloud and DevSecOps": "cloud", "Penetration tester": "target", "Governance and risk": "scales" };
-  var TOOL_ICON = { packets: "packets", events: "events", siem: "siem", alerts: "alerts", email: "mail", logsearch: "siem", timeline: "events", proctree: "events", edr: "shield", vulnscan: "radar", netstarter: "net", netsim: "net", netemu: "net" };
+  var TOOL_ICON = { packets: "packets", events: "events", siem: "siem", alerts: "alerts", email: "mail", logsearch: "siem", timeline: "events", proctree: "events", edr: "shield", vulnscan: "radar", disk: "disk", memory: "memory", sandbox: "sandbox", intel: "intel", directory: "directory", waf: "waf", certs: "certs", netstarter: "net", netsim: "net", netemu: "net" };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function icon(name, size) {
@@ -159,6 +166,23 @@
   function snap(el, how) {
     el.classList.remove("max", "left", "right");
     if (how) el.classList.add(how);
+  }
+  function side(left, right) {
+    var desk = $("ws-desk"), dw = desk.clientWidth, dh = desk.clientHeight, g = 6;
+    if (!left || !right || dw < 1000) return false;
+    var lw = Math.max(380, Math.round(dw * 0.36));
+    [[left, g, lw], [right, lw + g * 2, dw - lw - g * 3]].forEach(function (x) {
+      var el = x[0].el;
+      snap(el, "");
+      el.hidden = false;
+      x[0].min = false;
+      el.style.left = x[1] + "px";
+      el.style.top = g + "px";
+      el.style.width = x[2] + "px";
+      el.style.height = (dh - g * 2) + "px";
+    });
+    focus(right);
+    return true;
   }
   function close(w) {
     if (w.onclose) w.onclose();
@@ -291,6 +315,9 @@
     if (/\.jsonl$/.test(b) && /"EventID"/.test(text.slice(0, 2000))) return { app: "tool-events", label: "Event log", ico: "events" };
     if (/\.eml$/.test(b)) return { app: "mail", label: "Email message", ico: "mail" };
     if (/alert.*\.json$/.test(b)) return { app: "tool-alerts", label: "Alert queue", ico: "alerts" };
+    if (/(^|\/)disk\/[^\/]+\.json$/i.test(name) && /"volumes"/.test(text.slice(0, 4000))) return { app: "tool-disk", label: "Disk image", ico: "disk" };
+    if (/(^|\/)memory\/[^\/]+\.json$/i.test(name) && /"procs"/.test(text.slice(0, 4000))) return { app: "tool-memory", label: "Memory image", ico: "memory" };
+    if (/(^|\/)sandbox\/[^\/]+\.json$/i.test(name) && /"procs"/.test(text.slice(0, 4000))) return { app: "tool-sandbox", label: "Sandbox recording", ico: "sandbox" };
     if (/tabletop.*\.json$/.test(b)) return { app: "tool-tabletop", label: "Tabletop exercise", ico: "flame" };
     if (/risk.*\.csv$/.test(b)) return { app: "tool-risk", label: "Risk register", ico: "scales" };
     if (/certin.*\.json$/.test(b)) return { app: "tool-certin", label: "CERT-In case", ico: "scales" };
@@ -919,7 +946,7 @@
     clock: function (iso, speed) { simClock = iso ? { start: Date.parse(iso), real: Date.now(), speed: speed || 1 } : null; clock(); }, now: storyNow,
     pins: function (list) { pins(list || null); }, run: function (id, st) { var p = prog(id); if (p) p.open(st); return !!p; }, program: prog,
     respond: function (fn) { responder = fn || null; }, chat: function () { chat(); }, labMode: labMode, keys: keysHelp, close: function (w) { close(w); },
-    trial: function () { return trial; }, windows: function () { return wins.slice(); }
+    trial: function () { return trial; }, windows: function () { return wins.slice(); }, side: side
   };
   if (document.readyState === "complete") start();
   else global.addEventListener("load", start);

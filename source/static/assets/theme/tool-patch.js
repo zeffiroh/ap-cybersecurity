@@ -70,6 +70,7 @@
         return "<label>" + K.esc(NAMES[k][0]) + ' <select data-k="' + k + '">' + Object.keys(NAMES[k][1]).map(function (v) { return '<option value="' + v + '"' + (m[k] === v ? " selected" : "") + ">" + v + " " + K.esc(NAMES[k][1][v]) + "</option>"; }).join("") + "</select></label>";
       }).join("");
     }
+    var ranked = null;
     function show() {
       var s = score(m), vec = vector(m);
       F.r("vec").value = vec;
@@ -77,7 +78,7 @@
       var msg = "";
       if (F.answer && F.answer.vec) msg = F.answer.vec === vec ? "Same vector as the recorded answer." : "Not the recorded vector yet: compare each metric.";
       F.msg(msg);
-      F.ready({ vec: vec, n: s.base, blank: ["vec"] }, "CVSS 3.1: " + vec + " scores " + s.base.toFixed(1) + " (" + s.severity + ")");
+      F.ready(Object.assign({ vec: vec, n: s.base, blank: ["vec"] }, ranked || {}), "CVSS 3.1: " + vec + " scores " + s.base.toFixed(1) + " (" + s.severity + ")");
       F.remember({ vec: vec });
     }
     function read() {
@@ -97,6 +98,9 @@
       }).join("") + "</table><small>Priority puts known exploitation and exposure ahead of the CVSS number alone. Click a score to open its vector.</small>";
       var now = rows.filter(function (r) { return r.prio === 1; }).length;
       F.msg(rows.length + " vulnerabilities ranked; " + now + " to patch now.");
+      ranked = { order: rows.map(function (r) { return r.id; }), now: rows.filter(function (r) { return r.prio === 1; }).map(function (r) { return r.id; }), week: rows.filter(function (r) { return r.prio === 2; }).map(function (r) { return r.id; }) };
+      var s = score(m);
+      F.ready(Object.assign({ vec: vector(m), n: s.base, blank: ["vec"] }, ranked), "Patch priority: " + rows.length + " ranked, " + now + " to patch now");
     });
     var init = F.saved || F.st;
     if (init.vec) { try { m = parseVector(init.vec); } catch (e) { m = m; } }

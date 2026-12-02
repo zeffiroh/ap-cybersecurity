@@ -1,0 +1,83 @@
+{
+ "program": "waf",
+ "title": "Kaveri Homestays: three attacks, five tricky guests",
+ "level": "Beginner",
+ "org": "Kaveri Homestays, Coorg: a six-room homestay with an online booking form, one owner, one freelance developer",
+ "intro": "Monday 24 November. Someone tried SQL injection, a script in a review and a .php file in the guest-ID upload. The developer is away. Put up WAF rules that stop all three while real guests, with names like O'Connor and long promo codes, can still book. Replay in Detection only first, then switch to Blocking.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to click and where to look, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the findings check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open WAF rules on the bench",
+   "walk": "Press Open WAF rules at the top of this window. Read README.txt in the Evidence list.",
+   "task": "Open WAF rules on the bench and read the owner's note (README.txt).",
+   "hint": "The Open button is at the top of this window.",
+   "check": {
+    "opened": true
+   }
+  },
+  {
+   "id": "detect",
+   "title": "Detection only first",
+   "walk": "Replay tab, Traffic attacks.log, Replay. Two of three are caught by the base rules. Which one gets through?",
+   "task": "Replay the attacks in Detection only and find the one the base rules miss.",
+   "hint": "The base rules look at arguments, not uploaded file names.",
+   "ask": [
+    [
+     "Which request path does the base set miss?",
+     [
+      "/guests/id-proof"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "strict",
+   "title": "Stricter is not always better",
+   "walk": "Set Paranoia level 3 and replay good.log. Read the warning: which rule blocks the guests?",
+   "task": "Raise the paranoia level, replay the real guests and find the rule that blocks them.",
+   "hint": "Names with an apostrophe.",
+   "ask": [
+    [
+     "Which rule id blocks the guests' names?",
+     [
+      "942490"
+     ]
+    ]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: stop the .php upload in Blocking mode with no guest blocked",
+  "walk": "Rules tab: add SecRule FILES \"@rx \\.php\\d?$\" \"id:1001,phase:2,deny,status:403,log,msg:'No PHP uploads'\" and press Check syntax and load. If you stay on paranoia 3, Exclusions: 942490 and guest. Replay good.log in Detection only (0 blocked), then Mode Blocking, replay attacks.log (3 of 3) and good.log again (0). Save my rules.",
+  "task": "Write a rule that refuses .php uploads, switch to Blocking, and prove all three attacks get 403 while none of the five guests is blocked. Save.",
+  "hint": "FILES holds the uploaded file's name. If paranoia 3 blocks O'Connor, exclude ARGS:guest from 942490 rather than going back to level 1.",
+  "done": "Proven. All three attacks get 403, all five guests book, and the upload rule is a virtual patch. Next: the developer must check the file type on the server (magic bytes, not the name), store uploads outside the web root, and fix the SQL query with parameters. Keep the finding open until then.",
+  "checks": [
+   {
+    "at": "engine",
+    "eq": "On",
+    "why": "The WAF is not in Blocking mode."
+   },
+   {
+    "at": "upload_blocked",
+    "eq": true,
+    "why": "The .php upload still gets through in Blocking mode. Replay attacks.log after switching to Blocking."
+   },
+   {
+    "at": "stopped",
+    "eq": 3,
+    "why": "Not all three attacks are stopped in the last attacks replay."
+   },
+   {
+    "at": "fp",
+    "eq": 0,
+    "why": "A real guest is blocked in the last good.log replay (or good.log hasn't been replayed)."
+   }
+  ]
+ }
+}

@@ -7,7 +7,7 @@
   "paths.py": "import csv\nimport sys\n\nstart, goal = sys.argv[1], sys.argv[2]\nedges = []\nfor r in csv.DictReader(open(\"identity/ad_edges.csv\")):\n    if r[\"relation\"] == \"HasSessionOn\":\n        edges.append((r[\"target\"], \"takes saved password of\", r[\"source\"]))\n    else:\n        edges.append((r[\"source\"], r[\"relation\"], r[\"target\"]))\n\n\ndef walk(node, path):\n    if node == goal:\n        yield path\n        return\n    for a, rel, b in edges:\n        if a == node and b not in [p[2] for p in path] and b != start:\n            yield from walk(b, path + [(a, rel, b)])\n\n\nbest = min(walk(start, []), key=len)\nfor a, rel, b in best:\n    print(f\"{a:12} --{rel}-->  {b}\")\non = {(a, b) for a, _, b in best}\nwith open(\"graph.dot\", \"w\") as f:\n    f.write(\"digraph AD {\\n rankdir=LR; node [shape=box, style=rounded, fontname=\\\"DejaVu Sans\\\", fontsize=16];\\n\")\n    for a, rel, b in edges:\n        hot = (a, b) in on\n        f.write(f' \"{a}\" -> \"{b}\" [label=\"{rel}\", fontsize=12, color=\"{\"red\" if hot else \"gray60\"}\", penwidth={3 if hot else 1}];\\n')\n    f.write(\"}\\n\")\n",
   "replay.py": "import fnmatch\nimport json\nimport sys\n\npol = json.load(open(sys.argv[1]))\nlog = json.load(open(\"cloud/audit.json\"))\n\n\ndef allowed(e):\n    ident = {i[\"name\"]: i for i in pol[\"identities\"]}.get(e[\"identity\"])\n    stmts = [s for p in (ident or {}).get(\"policies\", []) for s in p[\"statements\"]]\n    stmts += [s for g in pol.get(\"org_guardrails\", []) for s in g[\"statements\"]]\n\n    def hit(s):\n        return any(a in (\"*\", e[\"action\"]) for a in s[\"actions\"]) and any(fnmatch.fnmatch(e.get(\"resource\") or \"*\", r) for r in s[\"resources\"])\n    if any(s[\"effect\"] == \"Deny\" and hit(s) for s in stmts):\n        return False\n    return any(s[\"effect\"] == \"Allow\" and hit(s) for s in stmts)\n\n\nbad = [e for e in log if e[\"source_ip\"] == sys.argv[2] and allowed(e)]\nbroken = [e for e in log if e[\"source_ip\"] != sys.argv[2] and e[\"result\"] == \"success\" and not allowed(e)]\nprint(\"attacker actions still allowed:\", len(bad))\nprint(\"normal actions broken:        \", len(broken))\nfor e in bad + broken:\n    print(\"  \", e[\"time\"][11:19], e[\"identity\"], e[\"action\"], e.get(\"resource\", \"\"))\n",
   "rules/kerberoast-rc4.yml": "title: Kerberos service ticket with RC4 for a user account (possible kerberoasting)\nid: 3b7a2f10-6c1d-4e2a-8f00-7e1d00000001\nstatus: experimental\nlogsource:\n  product: windows\n  service: security\ndetection:\n  selection:\n    EventID: 4769\n    TicketEncryptionType: '0x17'\n  filter_computers:\n    ServiceName|endswith: '$'\n  condition: selection and not filter_computers\nfalsepositives:\n  - Old applications that only speak RC4 (list them and fix them)\nlevel: high\ntags:\n  - attack.credential-access\n  - attack.t1558.003\n",
-  "rules/dcsync.yml": "title: Directory replication by an account that is not a domain controller (DCSync)\nid: 3b7a2f10-6c1d-4e2a-8f00-7e1d00000002\nstatus: experimental\nlogsource:\n  product: windows\n  service: security\ndetection:\n  selection:\n    EventID: 4662\n    Properties|contains:\n      - '1131f6aa-9c07-11d1-f79f-00c04fc2dcd2'\n      - '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2'\n  filter_dcs:\n    SubjectUserName|endswith: '$'\n  condition: selection and not filter_dcs\nfalsepositives:\n  - Azure AD Connect or similar sync accounts (exclude by name)\nlevel: critical\ntags:\n  - attack.credential-access\n  - attack.t1003.006\n"
+  "rules/dcsync.yml": "title: Directory replication by an account that is not a domain controller (DCSync)\nid: 3b7a2f10-6c1d-4e2a-8f00-7e1d00000002\nstatus: experimental\nlogsource:\n  product: windows\n  service: security\ndetection:\n  selection:\n    EventID: 4662\n    Properties|contains:\n      - '1131f6aa-9c07-11d1-f79f-00c04fc2dcd2'\n      - '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2'\n  filter_dcs:\n    SubjectUserName|endswith: '$'\n  condition: selection and not filter_dcs\nfalsepositives:\n  - Directory sync accounts that really replicate (exclude them by name)\nlevel: critical\ntags:\n  - attack.credential-access\n  - attack.t1003.006\n"
  },
  "scenes": [
   {
@@ -71,7 +71,7 @@
    ],
    "type": "column -t -s, identity/users.csv | cut -c1-170",
    "wait": 4,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Twelve accounts. Notice the pairs and the leftovers: Kavya Nair has a normal account and an admin account. Pooja Das left in September and is disabled. Tanvi Mehta is a contractor leaving at the end of December. Who has no MFA?"
@@ -103,7 +103,7 @@
    ],
    "type": "column -t -s, identity/ad_edges.csv | cut -c1-150",
    "wait": 4,
-   "cps": 16
+   "cps": 30
   },
   {
    "keys": [
@@ -193,10 +193,10 @@
    "settle": 2
   },
   {
-   "wait": 4
+   "after": "Graphviz has drawn every edge in the directory. The grey arrows are harmless on their own. The red ones are the path."
   },
   {
-   "after": "The red path: h.verma is in Helpdesk, Helpdesk can reset svc-sql's password, svc-sql is a Server-Admin, Server-Admins are admins on app02, adm.k.nair's password is saved on app02, and adm.k.nair is a Domain Admin. Five hops, and no exploit anywhere. Every arrow is a setting someone chose."
+   "after": "The red path: h.verma is in Helpdesk, Helpdesk can reset svc-sql's password, svc-sql is a Server-Admin, Server-Admins are admins on app02, adm.k.nair's password is saved on app02, and adm.k.nair is a Domain Admin. Six hops, and no exploit anywhere. Every arrow is a setting someone chose."
   },
   {
    "close": "img",
@@ -237,7 +237,7 @@
    ],
    "type": "grep rc4 captured/zeek-kerberos.log | awk -F'\\t' '{print $2, $5, $6}'",
    "wait": 3,
-   "cps": 16
+   "cps": 30
   },
   {
    "after": "Twenty-seven normal AES tickets, and six RC4 tickets, all asked for by h.verma from 10.60.2.31, the helpdesk PC, for six service accounts in a row. The domain controller saw the same thing as event 4769 with encryption type 0x17."
@@ -253,7 +253,10 @@
    ],
    "type": "jq -r 'select(.EventID==4769 and .Data.TicketEncryptionType==\"0x17\") | [.TimeCreated[11:19], .Data.TargetUserName, .Data.ServiceName] | @tsv' eventlogs/dc01-Security.jsonl",
    "wait": 3,
-   "cps": 16
+   "cps": 45
+  },
+  {
+   "after": "Six tickets in ten seconds, from 09:14:31, one for each service account."
   },
   {
    "keys": [
@@ -277,7 +280,7 @@
    ],
    "type": "jq -r '[.TimeCreated[11:19], .EventID, .Data.TargetUserName // .Data.SubjectUserName, .Data.IpAddress // \"\", .Data.CommandLine // \"\"] | @tsv' eventlogs/app02-Security.jsonl",
    "wait": 3.5,
-   "cps": 16
+   "cps": 45
   },
   {
    "after": "A network logon as svc-sql from the helpdesk PC, special privileges, then reg save of the SECURITY and SYSTEM hives: together they hold the saved passwords of scheduled tasks, including adm.k.nair's. Then findstr searches every PowerShell script for AccessKey. Now the domain controller, event 4662 with the replication rights."
@@ -293,10 +296,10 @@
    ],
    "type": "jq -r 'select(.EventID==4662 or (.EventID==4624 and .Data.TargetUserName==\"adm.k.nair\")) | [.TimeCreated[11:19], .EventID, .Data.SubjectUserName // .Data.TargetUserName, .Data.IpAddress // \"\", .Data.Properties // \"\"] | @tsv' eventlogs/dc01-Security.jsonl",
    "wait": 3.5,
-   "cps": 16
+   "cps": 45
   },
   {
-   "after": "Every two hours DC02, the other domain controller, replicates: that's normal, and its name ends in a dollar sign because it's a computer. At 11:41, adm.k.nair, a person, logged on from app02 and asked for the same replication rights. That's DCSync: pretending to be a domain controller to copy every password hash in the domain."
+   "after": "Every two hours DC02, the other domain controller, replicates: that's normal, and its name ends in a dollar sign because it's a computer. At 11:40, adm.k.nair, a person, logged on from 10.60.1.22, which is app02. A minute later the same account asked for the same replication rights. That's DCSync: pretending to be a domain controller to copy every password hash in the domain."
   },
   {
    "keys": [
@@ -336,7 +339,7 @@
    ],
    "type": "jq -r '.[] | [.time[5:16], .identity, .action, .resource // \"\", .result, .source_ip] | @tsv' cloud/audit.json | column -t -s $'\\t'",
    "wait": 4,
-   "cps": 16
+   "cps": 40
   },
   {
    "after": "From the office address, 203.0.113.60, reporting-sync does what it always does: PutObject, one KPI file a night. From 198.51.100.200, the same key asks who am I, lists every bucket, downloads four client files, then creates a user called ops-backup, gives it a policy and a key. ops-backup tries to stop the audit log and is denied by an organisation guardrail. That guardrail is why we can still read this."
@@ -366,7 +369,7 @@
    "cps": 16
   },
   {
-   "say": "Now we write the reduced policy with jq, changing only reporting-sync, and replay again."
+   "after": "With today's policy, nine attacker actions are still allowed, every one of the calls from 198.51.100.200 that worked, and no normal action is broken. Now we write the reduced policy with jq, changing only reporting-sync, and replay again."
   },
   {
    "use": "term",
@@ -379,7 +382,7 @@
    ],
    "type": "jq '(.identities[] | select(.name==\"reporting-sync\") | .policies) = [{\"name\":\"kpi-upload\",\"statements\":[{\"effect\":\"Allow\",\"actions\":[\"PutObject\"],\"resources\":[\"bucket/nimbus-reports/*\"]}]}]' cloud/policies.json > policies-new.json && python3 replay.py policies-new.json 198.51.100.200",
    "wait": 3.5,
-   "cps": 16
+   "cps": 50
   },
   {
    "after": "Zero and zero. The attacker's calls would all have failed, and the nightly upload still works. A policy that stops the attacker but breaks the upload isn't a fix, it's an outage."
@@ -418,8 +421,8 @@
     "ctrl+u"
    ],
    "type": "zircolite -e eventlogs/dc01-Security.jsonl -r rules/kerberoast-rc4.yml 2>&1 | grep -E 'Matched|Detections'",
-   "wait": 6,
-   "cps": 16
+   "wait": 3,
+   "cps": 34
   },
   {
    "after": "Six, the six roasted accounts, and none of the twenty-seven normal tickets. The second: replication rights asked for by anything that isn't a computer account."
@@ -447,8 +450,8 @@
     "ctrl+u"
    ],
    "type": "zircolite -e eventlogs/dc01-Security.jsonl -r rules/dcsync.yml 2>&1 | grep -E 'Matched|Detections'",
-   "wait": 6,
-   "cps": 16
+   "wait": 3,
+   "cps": 34
   },
   {
    "after": "Two hits, both adm.k.nair at 11:41, and DC02's regular replication stays quiet. A rule isn't finished when it matches the attack. It's finished when it also stays quiet on a normal day."
@@ -477,14 +480,69 @@
    "settle": 1.5
   },
   {
+   "after": "The title, with the company and the date."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "FIX, HOP BY HOP   Nimbus Analytics   10 Nov 2026 (UTC)\nCONTAIN NOW\n  1. Disable the cloud user ops-backup and delete its key; revoke key NKIA1141977357.\n  2. Reset h.verma, svc-sql and adm.k.nair; remove the remote control tool from hd-pc04.\nREBUILD TRUST (after a DCSync, assume every domain password is known)\n  3. Reset krbtgt twice, 10 hours apart; reset every privileged and service account.\nROOT CAUSES, one per link\n  phished password            -> MFA for every account, starting with helpdesk\n  Helpdesk can reset svc-sql  -> remove the inherited ForceChangePassword on OU=Service Accounts\n  RC4 tickets, weak password  -> AES only; 25+ character service passwords or gMSA\n  admin task with saved pwd   -> run Nightly KPI export as a gMSA, not adm.k.nair\n  key in a script, Allow *    -> PutObject on nimbus-reports only (replay: 0 and 0)\nDETECTIONS: kerberoast-rc4.yml, dcsync.yml (tested on dc01: 6 and 2 hits, 0 on normal)\n",
+   "type": "FIX, HOP BY HOP   Nimbus Analytics   10 Nov 2026 (UTC)\n",
    "enter": false,
-   "cps": 44
+   "cps": 60
+  },
+  {
+   "after": "Contain now: shut the attacker's cloud user and key, reset the three accounts they used, and remove the remote tool."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "CONTAIN NOW\n  1. Disable the cloud user ops-backup and delete its key; revoke key NKIA1141977357.\n  2. Reset h.verma, svc-sql and adm.k.nair; remove the remote control tool from hd-pc04.\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Rebuild trust: after a DCSync, reset krbtgt twice, ten hours apart, and every privileged and service account."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "REBUILD TRUST (after a DCSync, assume every domain password is known)\n  3. Reset krbtgt twice, 10 hours apart; reset every privileged and service account.\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Then the root causes, one fix for each link: MFA, the inherited reset right, RC4 and weak service passwords, the saved admin password, and the key with Allow star."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "ROOT CAUSES, one per link\n  phished password            -> MFA for every account, starting with helpdesk\n  Helpdesk can reset svc-sql  -> remove the inherited ForceChangePassword on OU=Service Accounts\n  RC4 tickets, weak password  -> AES only; 25+ character service passwords or gMSA\n  admin task with saved pwd   -> run Nightly KPI export as a gMSA, not adm.k.nair\n  key in a script, Allow *    -> PutObject on nimbus-reports only (replay: 0 and 0)\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "And the two detections, with their test results."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "DETECTIONS: kerberoast-rc4.yml, dcsync.yml (tested on dc01: 6 and 2 hits, 0 on normal)\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",

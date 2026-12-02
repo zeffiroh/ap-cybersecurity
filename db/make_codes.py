@@ -10,6 +10,8 @@ from email.message import EmailMessage
 
 import psycopg
 
+from sql import url
+
 from address import SITE_URL
 
 COURSE = "Aayat-AP-Prep"
@@ -62,14 +64,14 @@ def main():
         sys.exit("count must be 1 to 500")
     note = date.today().strftime("%Y-%m")
     codes = [code() for _ in range(count)]
-    with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+    with psycopg.connect(url()) as db:
         db.cursor().executemany("insert into unlock_codes (code, uses_left, note) values (%s, 1, %s)",
                                 [(c, f"monthly {note}") for c in codes])
         money = earnings(db)
     try:
         mail(codes, note, money)
     except Exception:
-        with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+        with psycopg.connect(url()) as db:
             db.execute("delete from unlock_codes where code = any(%s)", (codes,))
         raise
     print(f"{count} codes stored and mailed (batch {note}).")

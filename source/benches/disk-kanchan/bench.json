@@ -1,0 +1,189 @@
+{
+ "program": "disk",
+ "title": "Kanchan Textiles: a leaver's laptop, a USB disk and an upload",
+ "level": "Beginner",
+ "org": "Kanchan Textiles, a print-design studio in Surat, 40 staff, one laptop image",
+ "intro": "Monday 23 November. A print designer left on Friday for a competitor, and HR thinks she took the new season's designs and the price list. IT has imaged her laptop. Verify the image, then find what it really shows: what went to a USB disk, what was deleted, what was uploaded. Two things look bad and are not.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the findings check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Disk forensics on the bench",
+   "walk": "Press Open Disk forensics at the top of this window. It opens on Kanchan's laptop image, not on a case. Read README.txt in the Evidence list below first: it gives the company's rules on USB drives and file sharing.",
+   "task": "Open Disk forensics on the laptop image and read HR's request (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   }
+  },
+  {
+   "id": "verify",
+   "title": "Verify the image before you look inside",
+   "walk": "Disk forensics opens on the Image tab. Read the acquisition note, then press Verify hash. When it matches, the other tabs open. The Host time zone row says how the laptop's clock was set.",
+   "task": "Prove the image is the one IT collected, and note the laptop's time zone.",
+   "hint": "A matching SHA-256 is what lets your findings stand up later. Until it matches, the tabs stay locked.",
+   "ask": [
+    [
+     "What time zone was the laptop's clock set to?",
+     [
+      "India Standard Time",
+      "IST",
+      "UTC+05:30",
+      "+05:30",
+      "UTC+5:30"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "usb",
+   "title": "Find the USB disks",
+   "walk": "Open Artefacts, choose Registry and Show USB devices. There are two. Compare each with README.txt: one is IT's backup drive. For the other, read the serial number at the end of the key and the first plugged-in time in the value.",
+   "task": "Find the USB disk that is not IT's backup drive, its serial number, and when it was first plugged in.",
+   "hint": "USBSTOR keys in the SYSTEM hive name each USB disk with its maker, product and serial number. The serial is the last part of the key, before &0.",
+   "ask": [
+    [
+     "What is the serial number of the USB disk that isn't IT's?",
+     [
+      "4C530001190812107433",
+      "4C530001190812107433&0"
+     ]
+    ],
+    [
+     "When was it first plugged in, in UTC? (date and time to the minute)",
+     [
+      "2026-11-19 12:41",
+      "2026-11-19 12:41:07",
+      "19 Nov 2026 12:41",
+      "19 November 2026 12:41"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "copy",
+   "title": "Prove what was opened from it",
+   "walk": "The USB disk was drive E:. Open File system and click Recent under m.desai's AppData. Open price-list-2026.xlsx.lnk: a shortcut Windows makes when a file is opened. Its Target line shows where the file was. Then check Prefetch: EXCEL.EXE lists the files it touched.",
+   "task": "Find which company file was opened from the USB disk, and the drive letter and volume label it had.",
+   "hint": "Recent shortcuts (.lnk) keep the target path, the volume label and whether the drive was removable, even after the USB disk is gone.",
+   "ask": [
+    [
+     "Which file was opened from the USB disk?",
+     [
+      "price-list-2026.xlsx",
+      "E:\\kanchan\\price-list-2026.xlsx"
+     ]
+    ],
+    [
+     "What was the USB disk's volume label?",
+     [
+      "TRAVEL"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "deleted",
+   "title": "Find what was deleted, and how",
+   "walk": "In File system, tick Deleted only. One spreadsheet is grey. Then open Artefacts, USN journal: find its FILE_DELETE and read the time. Compare with the Recycle Bin tab: the spreadsheet isn't there, so it was deleted past the Recycle Bin. The zip in the Recycle Bin was deleted three minutes later.",
+   "task": "Find the spreadsheet deleted without going to the Recycle Bin, and when it was deleted.",
+   "hint": "Shift+Delete skips the Recycle Bin. The MFT record is marked free and the USN journal keeps a FILE_DELETE line with the time.",
+   "ask": [
+    [
+     "Which spreadsheet was deleted without going to the Recycle Bin?",
+     [
+      "customer-margins-2026.xlsx"
+     ]
+    ],
+    [
+     "When was it deleted, in UTC? (time to the minute is enough)",
+     [
+      "2026-11-20 10:55",
+      "2026-11-20 10:55:31",
+      "10:55",
+      "10:55:31"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "upload",
+   "title": "Tell the upload apart from the approved one",
+   "walk": "Open Artefacts, Browser history. There are two uploads on Friday. One is to the company share, files.kanchan-textiles.example, in Surat Print House's folder, which README.txt says is the approved way. The other is to a free file-sharing site, a few minutes after PackIt made designs-AW27.zip (see Prefetch and the USN journal).",
+   "task": "Find which site the design archive went to, and decide whether the print-house upload is a problem.",
+   "hint": "Match times across artefacts: PackIt ran at 10:35, the zip was finished at 10:36, the upload page says complete at 10:41.",
+   "ask": [
+    [
+     "To which site was designs-AW27.zip uploaded? (domain)",
+     [
+      "dropzone-share.example",
+      "https://dropzone-share.example",
+      "dropzone-share.example/upload"
+     ]
+    ],
+    [
+     "Is the upload of AW27-final-for-print.pdf to the company share a problem? (yes or no)",
+     [
+      "no"
+     ]
+    ]
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: tag what the evidence proves, and nothing else",
+  "walk": "In Disk forensics, star these: in Registry, the Generic USB DISK FriendlyName row; in File system, the Recent shortcut price-list-2026.xlsx.lnk and the deleted customer-margins-2026.xlsx; in Browser history, the dropzone-share.example 'Upload complete' row. Do not tag IT's KanchanIT backup drive or the upload to files.kanchan-textiles.example. Then press Save my findings.",
+  "task": "With the image verified, tag the USB disk, the file opened from it, the deleted spreadsheet and the upload to the file-sharing site, leave the two approved items untagged, then Save my findings in Disk forensics.",
+  "hint": "Your tags go to the Merged timeline and into the report a lawyer may read. Tagging IT's own drive or the approved print-house upload would accuse her of something the company allows.",
+  "done": "Proven, and fair. The timeline shows a personal USB disk on Thursday with the price list opened from it, the design archive zipped and uploaded to a free file-sharing site on Friday, and the customer margins spreadsheet deleted past the Recycle Bin twelve minutes later. Next: hand the tagged timeline and the image hash to HR and the lawyer, ask the file-sharing site to take the link down, keep the image and the custody log, and don't contact the employee yourself.",
+  "checks": [
+   {
+    "at": "verified",
+    "has": [
+     "dsn-lt07"
+    ],
+    "why": "The image isn't verified. Verify the hash on the Image tab first, or none of this will stand up."
+   },
+   {
+    "at": "tags",
+    "has": [
+     "dsn-lt07|reg:SYSTEM|ControlSet001\\Enum\\USBSTOR\\Disk&Ven_Generic&Prod_USB_DISK&Rev_1.00\\4C530001190812107433&0|FriendlyName"
+    ],
+    "why": "The personal USB disk isn't tagged: the Generic USB DISK row under USBSTOR in the Registry."
+   },
+   {
+    "at": "tags",
+    "has": [
+     "dsn-lt07|f:C:\\Users\\m.desai\\AppData\\Roaming\\Microsoft\\Windows\\Recent\\price-list-2026.xlsx.lnk"
+    ],
+    "why": "Nothing proves what came off the USB disk: tag the Recent shortcut price-list-2026.xlsx.lnk, whose target is on E:."
+   },
+   {
+    "at": "tags",
+    "has": [
+     "dsn-lt07|f:C:\\Users\\m.desai\\Documents\\customer-margins-2026.xlsx"
+    ],
+    "why": "The deleted spreadsheet isn't tagged: customer-margins-2026.xlsx, grey in File system."
+   },
+   {
+    "at": "tags",
+    "has": [
+     "dsn-lt07|web:m.desai|2026-11-20T10:41:12Z|https://dropzone-share.example/upload/complete?f=designs-AW27.zip"
+    ],
+    "why": "The upload isn't tagged: the 'Upload complete' row for dropzone-share.example in Browser history."
+   },
+   {
+    "at": "tags",
+    "lacks": [
+     "dsn-lt07|reg:SYSTEM|ControlSet001\\Enum\\USBSTOR\\Disk&Ven_KanchanIT&Prod_Secure_Backup&Rev_2.10\\KTX-IT-0042&0|FriendlyName",
+     "dsn-lt07|web:m.desai|2026-11-20T09:31:40Z|https://files.kanchan-textiles.example/printers/surat-print-house/upload?f=AW27-final-for-print.pdf"
+    ],
+    "why": "Something the company allows is tagged: IT's own backup drive, or the approved upload to the print house. Remove that tag: it would accuse her of following the rules."
+   }
+  ]
+ }
+}

@@ -56,6 +56,7 @@
     if (init.ans) ans = JSON.parse(JSON.stringify(init.ans));
     if (init.fw && FW[init.fw]) fw = init.fw;
     F.r("fw").value = fw;
+    function refs(fn) { return FW[fw].items.filter(function (x) { return fn(ans[fw + ":" + x[0]] || {}); }).map(function (x) { return x[0]; }); }
     function keep() { F.remember({ ans: ans, fw: fw }); }
     function draw() {
       F.r("fnote").textContent = FW[fw].note;
@@ -78,7 +79,7 @@
       var s = score(fw, ans), noEv = FW[fw].items.filter(function (x) { var a = ans[fw + ":" + x[0]] || {}; return a.s === "met" && !(a.e || "").trim(); }).length;
       F.msg(s.pct + "% of the requirements in scope are met (partly met counts half): " + s.c.met + " met, " + s.c.partial + " partly, " + s.c.gap + " gaps, " + s.c.open + " not assessed." +
         (noEv ? " " + noEv + " marked met with no evidence: an auditor will ask for it." : ""));
-      F.ready({ fw: fw, ans: ans, n: s.c.gap, blank: [] }, "Compliance: " + FW[fw].title.split(" (")[0] + ", " + s.pct + "% met, " + s.c.gap + " gaps");
+      F.ready({ fw: fw, ans: ans, n: s.c.gap, noEv: refs(function (a) { return a.s === "met" && !(a.e || "").trim(); }), noOwner: refs(function (a) { return a.s && a.s !== "na" && !(a.o || "").trim(); }), blank: [] }, "Compliance: " + FW[fw].title.split(" (")[0] + ", " + s.pct + "% met, " + s.c.gap + " gaps");
     });
     F.r("csv").addEventListener("click", function () {
       K.download("compliance-" + fw + ".csv", "framework,ref,requirement,status,evidence,owner\n" + FW[fw].items.map(function (x) {

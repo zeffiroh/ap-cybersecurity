@@ -77,13 +77,16 @@
  ],
  "fix": {
   "title": "Prove it: the totals Hetal can check",
-  "walk": "Press Scan everything once more after reading every file, so the scan on record is of the whole repository. The line under the button must read 4 secrets, 1 vulnerable packages and 0 config problems. Then tell Hetal: 2 real secrets (the database password in config.py, the payment key in the history), 1 package (PyYAML to 5.4), and 2 examples to leave alone.",
-  "task": "Run the full scan once more so the result on record covers the whole repository, and turn it into Hetal's list: the real secrets, the package, and the two examples.",
+  "walk": "Press Scan everything once more after reading every file, so the scan on record is of the whole repository. The line under the button must read 4 secrets, 1 vulnerable packages and 0 config problems. Then triage each finding in its Triage column: Real for the database password in config.py, the payment key in the history and PyYAML (upgrade to 5.4); False positive for the example.env line and the key in docs/setup.md, each with a reason. Press Save my triage. That is Hetal's list: 2 real secrets, 1 package, and 2 examples to leave alone.",
+  "task": "Run the full scan once more so the result on record covers the whole repository, and triage it into Hetal's list: mark each finding Real or False positive and press Save my triage.",
   "hint": "A secret that was ever pushed must be revoked and replaced, not just deleted. Moving the payment key into an environment variable didn't change the key itself.",
   "done": "Totals on record: 4 secret findings (2 real, 2 examples), 1 critical package, a clean Dockerfile. Next a real team: changes the database password and revokes the payment key with the payment provider today (both were public for a day), checks the payment and database logs since Monday for anyone using them, upgrades PyYAML to 5.4 or later and redeploys, turns on push protection for secrets, and keeps the database URL out of the code from now on.",
   "checks": [
    {"at": "counts", "eq": {"secrets": 4, "deps": 1, "iac": 0}, "why": "The scan on record doesn't show 4 secrets, 1 vulnerable package and 0 config problems. Press Scan everything in the Code and config scanner on this bench."},
-   {"at": "n", "eq": 5, "why": "The scan on record doesn't total 5 findings. Run Scan everything again on the whole repository."}
+   {"at": "n", "eq": 5, "why": "The scan on record doesn't total 5 findings. Run Scan everything again on the whole repository."},
+   {"at": "real", "has": ["repo/app/config.py:4|Password inside a URL", "repo/git-history.patch:13|Payment API key", "repo/requirements.txt|pyyaml|CVE-2020-14343"], "why": "Not every real finding is marked Real: the database password in config.py, the payment key in the Git history and the old PyYAML."},
+   {"at": "fp", "has": ["repo/example.env:2|Password or secret in a setting", "repo/docs/setup.md:9|Cloud access key ID"], "why": "The two examples are not marked False positive: the placeholder in example.env and the documentation key in docs/setup.md."},
+   {"at": "real", "lacks": ["repo/example.env:2|Password or secret in a setting", "repo/docs/setup.md:9|Cloud access key ID"], "why": "An example is marked Real. A placeholder or a documentation key is not a leaked secret: mark it False positive."}
   ]
  }
 }

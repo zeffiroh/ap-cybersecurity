@@ -756,7 +756,7 @@ address      mac                vendor             hostname        first seen
 10.40.0.22   3c:52:82:11:20:02  HP                 dr-pc           2024-03-02
 10.40.0.23   3c:52:82:11:20:03  HP                 xray-pc         2024-03-02
 10.40.0.30   00:1e:0b:44:10:30  HP                 printer         2024-03-02
-10.40.0.40   bc:ad:28:90:00:40  Hikvision          cam-nvr         2023-06-10
+10.40.0.40   02:4e:56:90:00:40  Nayanam Vision     cam-nvr         2023-06-10
 10.40.0.99   98:da:c4:7e:12:99  TP-Link            TL-WR840N       2026-11-09
 10.40.1.17   f2:11:0a:9c:41:17  (random)           Galaxy-A14      2026-11-13
 10.40.1.23   6a:3e:11:02:9b:23  (random)           iPhone          2026-11-13

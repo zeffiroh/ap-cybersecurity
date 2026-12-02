@@ -115,7 +115,7 @@
       F.msg(n + " row" + (n === 1 ? "" : "s") + (n > SHOW ? ", showing the first " + SHOW : "") + "." + F.compare(n, "query"));
       F.r("out").innerHTML = '<table class="tl-table"><tr>' + res.columns.map(function (c) { return "<th>" + K.esc(c) + "</th>"; }).join("") + "</tr>" +
         res.values.slice(0, SHOW).map(function (r) { return "<tr>" + r.map(function (v) { return "<td>" + (v == null ? '<i style="opacity:.5">null</i>' : K.esc(v)) + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>";
-      F.ready({ q: q, n: n, files: used, blank: ["q"] }, "SQL over logs: " + n + " row" + (n === 1 ? "" : "s") + " from " + (used.map(K.base).join(", ") || "the logs"));
+      F.ready({ q: q, n: n, files: used, values: res.columns.reduce(function (o, c, i) { var seen = []; res.values.slice(0, 500).forEach(function (r) { var v = r[i]; if (v == null) return; v = String(v); if (seen.indexOf(v) < 0) seen.push(v); }); o[c] = seen; return o; }, {}), blank: ["q"] }, "SQL over logs: " + n + " row" + (n === 1 ? "" : "s") + " from " + (used.map(K.base).join(", ") || "the logs"));
     }
     F.r("go").addEventListener("click", run);
     F.r("schema").addEventListener("click", function (e) {

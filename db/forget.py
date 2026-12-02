@@ -7,7 +7,7 @@ USAGE = """Delete one learner's data (the privacy notice promises this within 30
 Kept, because tax and GST law needs them: payments, the ticket ledger, and the access rows that belong to a payment
 (switched off, so the payment sync can't hand the access back). Forum threads that other people replied to stay,
 with the learner's name and words removed.
-The database comes from DATABASE_URL, or NEON_DATABASE_URL in .env.
+The database comes from DATABASE_URL, or .env, the same way as db/sql.py.
 """
 import sys
 from datetime import date

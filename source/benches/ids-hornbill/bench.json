@@ -57,7 +57,7 @@
    "title": "Find where the data went",
    "walk": "Write: alert tls $HOME_NET any -> $EXTERNAL_NET 443 (msg:\"TLS hello\"; content:\"Client Hello\"; sid:1000301; rev:1;) and run it. TLS hides what is sent, but the Client Hello still names the site (SNI=...). Read the Info column for 10.40.2.31.",
    "task": "List the encrypted connections out of the office and find the one to a site Hornbill doesn't use.",
-   "hint": "README.txt says the only approved cloud storage is storage.hornbill-cloud.example. Any other storage site from Sana's laptop, right after the beacon started, is worth a rule.",
+   "hint": "README.txt says the only approved cloud storage is storage.hornbill-cloud.example. Any other storage site from Sana's laptop, right after the beacon started, is worth a rule. On a real sensor you would put tls.sni; in front of the content so it looks only at the site name; this program finds the name in the packet's Info.",
    "ask": [
     ["Which site does 10.40.2.31 send its encrypted uploads to?", ["files.dropzone-share.example", "dropzone-share.example"]],
     ["How many Client Hello packets go to that site?", ["2", "two"]]
@@ -66,13 +66,15 @@
  ],
  "fix": {
   "title": "Fix and prove: three rules, only the bad traffic",
-  "walk": "Clear the box and write three rules, one per line. 1: alert http $HOME_NET any -> $EXTERNAL_NET any (msg:\"Beacon to cdn-statsync\"; http.host; content:\"cdn-statsync.example\"; nocase; sid:1000102; rev:1;) 2: alert http $EXTERNAL_NET any -> $HOME_NET 8080 (msg:\"Quote in loan API address\"; http.uri; content:\"'\"; sid:1000202; rev:1;) 3: alert tls $HOME_NET any -> $EXTERNAL_NET 443 (msg:\"Upload to dropzone-share\"; content:\"dropzone-share.example\"; nocase; sid:1000302; rev:1;) Press Run the rules. It should say 3 rules gave 12 alerts. The bench reads your last run.",
+  "walk": "Clear the box and write three rules, one per line. 1: alert http $HOME_NET any -> $EXTERNAL_NET any (msg:\"Beacon to cdn-statsync\"; http.host; content:\"cdn-statsync.example\"; sid:1000102; rev:1;) 2: alert http $EXTERNAL_NET any -> $HOME_NET 8080 (msg:\"Quote in loan API address\"; http.uri; content:\"'\"; sid:1000202; rev:1;) 3: alert tls $HOME_NET any -> $EXTERNAL_NET 443 (msg:\"Upload to dropzone-share\"; content:\"dropzone-share.example\"; nocase; sid:1000302; rev:1;) Press Run the rules. It should say 3 rules gave 12 alerts. The bench reads your last run.",
   "task": "Write rules that alert on the 6 beacons, the 4 injection requests and the 2 uploads, and on nothing else, then run them on office-mirror.pcap.",
   "hint": "12 alerts in all. If you get 15, a rule still catches DeskAgent; if you get more than 12 with union in it, it catches the BI report. Each rule needs its own sid.",
   "done": "Detected. Three rules catch the beacon, the injection and the upload, and DeskAgent and the BI report stay quiet. Next in a real fintech: isolate Sana's laptop and re-image it, block cdn-statsync.example and dropzone-share.example at the firewall, fix the loan API so the id is passed as a parameter and never pasted into SQL, find out what was uploaded, and if customer data left, report to CERT-In within 6 hours and follow the DPDP breach steps.",
   "checks": [
    {"at": "file", "eq": "office-mirror.pcap", "why": "Your last run wasn't on office-mirror.pcap. Choose it in Capture and press Run the rules again."},
-   {"at": "n", "eq": 12, "why": "Your rules don't give exactly 12 alerts: 6 beacons from 10.40.2.31, 4 requests with a quote from 198.51.100.88 and 2 Client Hellos to files.dropzone-share.example. Read the From, To and Info columns to see what is extra or missing."}
+   {"at": "n", "eq": 12, "why": "Your rules don't give exactly 12 alerts: 6 beacons from 10.40.2.31, 4 requests with a quote from 198.51.100.88 and 2 Client Hellos to files.dropzone-share.example. Read the From, To and Info columns to see what is extra or missing."},
+   {"at": "hits", "has": [1, 9, 21, 27, 36, 38, 40, 42, 44, 46, 51, 57], "why": "Your rules miss one of the 12 attack packets: the 6 beacons, the 4 quoted requests or the 2 uploads."},
+   {"at": "hits", "only": [1, 9, 21, 27, 36, 38, 40, 42, 44, 46, 51, 57], "why": "Your rules alert on a packet that is not part of the attack. Read the From, To and Info columns of the extra alert."}
   ]
  }
 }

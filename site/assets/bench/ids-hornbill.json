@@ -1,0 +1,184 @@
+{
+ "program": "ids",
+ "title": "Hornbill Credit: a beacon, an injection and an upload, without the noise",
+ "level": "Beginner",
+ "org": "Hornbill Credit, a small-loans fintech start-up in Hyderabad with 26 staff, a loan API and an Android app",
+ "intro": "A partner bank warned Hornbill that a loan-sector malware calls home once a minute. Sana's laptop has been slow since Monday, and the loan API logged errors this afternoon. In five minutes of captured traffic, find three kinds of bad traffic, check two things that only look bad, and write IDS rules that alert on the bad traffic and stay quiet on the normal traffic, so they can go on the sensor.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to type and where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not what to type. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the IDS rules program on the bench",
+   "walk": "Press Open the IDS rules at the top of this window. office-mirror.pcap is already chosen in Capture. Click README.txt in the Evidence list below and read the network notes and the partner bank's warning.",
+   "task": "Open the IDS rules program on Hornbill's capture and read the ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "look",
+   "title": "Use a rule to look around",
+   "walk": "Delete the example rules in the box and type one rule: alert http any any -> any any (msg:\"every GET\"; http.method; content:\"GET\"; sid:1000001; rev:1;) Press Run the rules. Every web request that used GET is now in the table, with its time, From, To and the address it asked for in Info.",
+   "task": "Write a rule that alerts on every GET request, so you can see all the web requests in the capture.",
+   "hint": "A rule is: action, protocol, from address and port, ->, to address and port, then options in brackets. http.method says which part of the request the next content looks at.",
+   "ask": [
+    {
+     "q": "How many alerts does the every-GET rule give?",
+     "h": [
+      "9400f1b21cb527d7fa3d3eabba93557a18ebe7a2ca4e471cfe5e4c5b4ca7f767",
+      "cde4e100efd26f5b02fb484e30db927732ca192f1cd9975186510adec82b5c61"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "beacon",
+   "title": "Find the beacon, not the updater",
+   "walk": "Replace the rule with: alert http $HOME_NET any -> $EXTERNAL_NET any (msg:\"update.php\"; http.uri; content:\"update.php\"; sid:1000101; rev:1;) and press Run the rules. Read the To column: some go to 203.0.113.150 (the address in the partner's warning), some to 198.51.100.30 (DeskAgent, in README.txt). Then change http.uri to http.host and content:\"update.php\" to content:\"cdn-statsync.example\" and run it again.",
+   "task": "See why a rule on update.php is too wide, and find a part of the request that only the malware's calls have.",
+   "hint": "Both the malware and DeskAgent ask for update.php. The host they ask (http.host) and the program's name (http.user_agent) are different. Look at the Time column to see how often the malware calls.",
+   "ask": [
+    {
+     "q": "How many alerts does the update.php rule give?",
+     "h": [
+      "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7",
+      "edcd8e701a2df0cd66a39bae6aa156cf16fe2b9653ef65f7d31742e2352421e4"
+     ]
+    },
+    {
+     "q": "Which laptop (address) sends the beacon?",
+     "h": [
+      "53007b857dc31209cb63da2063392173771ff9029359a9e7163dcefd7a4455fe"
+     ]
+    },
+    {
+     "q": "Every how many seconds does it call 203.0.113.150?",
+     "h": [
+      "03d25c33b3ef2fc97e857c9e10902c337aedd7b55e3555d48b4d269fbe662747",
+      "39fa9ec190eee7b6f4dff1100d6343e10918d044c75eac8f9e9a2596173f80c9",
+      "de2701f492a21be854cd45b99d278cae351b0b86b97811a76db5ae011e376302",
+      "df41164e151227b31ca29bb188c936923a0afb26d9bd0a8e4ec6d05d4815c991",
+      "e67b6f61f579060a649fa280b8697bc9bf5173a34f20570c25e603e1ed1a5905"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "inject",
+   "title": "Find the injection, not the BI report",
+   "walk": "Write: alert http any any -> $HOME_NET 8080 (msg:\"union\"; http.uri; content:\"union\"; nocase; sid:1000201; rev:1;) and run it. Read the From column and compare with README.txt. Then write a rule from $EXTERNAL_NET to $HOME_NET 8080 with content:\"'\" (a single quote) on http.uri and run that.",
+   "task": "Find the requests to the loan API that try SQL injection, and see why a rule on the word union also catches a normal report.",
+   "hint": "A normal loan address is just numbers after id=. A single quote ' in it is someone trying to break out of the database query. The BI server is inside the network, the attacker is outside.",
+   "ask": [
+    {
+     "q": "Which internal server sends the union requests that aren't attacks?",
+     "h": [
+      "e541eea1f87faaaebd31a58519eb2f14c1654bdd6febb06e9682d91bfd7452dc"
+     ]
+    },
+    {
+     "q": "How many requests have a single quote in the address?",
+     "h": [
+      "04efaf080f5a3e74e1c29d1ca6a48569382cbbcd324e8d59d2b83ef21c039f00",
+      "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+     ]
+    },
+    {
+     "q": "From which address do they come?",
+     "h": [
+      "f13717c48fe6ec14b31eaba029ab16f0258c50f755c35c9905aaef19692c61e4"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upload",
+   "title": "Find where the data went",
+   "walk": "Write: alert tls $HOME_NET any -> $EXTERNAL_NET 443 (msg:\"TLS hello\"; content:\"Client Hello\"; sid:1000301; rev:1;) and run it. TLS hides what is sent, but the Client Hello still names the site (SNI=...). Read the Info column for 10.40.2.31.",
+   "task": "List the encrypted connections out of the office and find the one to a site Hornbill doesn't use.",
+   "hint": "README.txt says the only approved cloud storage is storage.hornbill-cloud.example. Any other storage site from Sana's laptop, right after the beacon started, is worth a rule. On a real sensor you would put tls.sni; in front of the content so it looks only at the site name; this program finds the name in the packet's Info.",
+   "ask": [
+    {
+     "q": "Which site does 10.40.2.31 send its encrypted uploads to?",
+     "h": [
+      "66f474eb478870f50380372b5973f78c2f6d21bd371e6141b135af2a57fc4213",
+      "e9d5a96efb43c949212461e9960ec6641b74a794cbf09c0c855001c691b9c2e3"
+     ]
+    },
+    {
+     "q": "How many Client Hello packets go to that site?",
+     "h": [
+      "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+      "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: three rules, only the bad traffic",
+  "walk": "Clear the box and write three rules, one per line. 1: alert http $HOME_NET any -> $EXTERNAL_NET any (msg:\"Beacon to cdn-statsync\"; http.host; content:\"cdn-statsync.example\"; sid:1000102; rev:1;) 2: alert http $EXTERNAL_NET any -> $HOME_NET 8080 (msg:\"Quote in loan API address\"; http.uri; content:\"'\"; sid:1000202; rev:1;) 3: alert tls $HOME_NET any -> $EXTERNAL_NET 443 (msg:\"Upload to dropzone-share\"; content:\"dropzone-share.example\"; nocase; sid:1000302; rev:1;) Press Run the rules. It should say 3 rules gave 12 alerts. The bench reads your last run.",
+  "task": "Write rules that alert on the 6 beacons, the 4 injection requests and the 2 uploads, and on nothing else, then run them on office-mirror.pcap.",
+  "hint": "12 alerts in all. If you get 15, a rule still catches DeskAgent; if you get more than 12 with union in it, it catches the BI report. Each rule needs its own sid.",
+  "done": "Detected. Three rules catch the beacon, the injection and the upload, and DeskAgent and the BI report stay quiet. Next in a real fintech: isolate Sana's laptop and re-image it, block cdn-statsync.example and dropzone-share.example at the firewall, fix the loan API so the id is passed as a parameter and never pasted into SQL, find out what was uploaded, and if customer data left, report to CERT-In within 6 hours and follow the DPDP breach steps.",
+  "checks": [
+   {
+    "at": "file",
+    "eq": "office-mirror.pcap",
+    "why": "Your last run wasn't on office-mirror.pcap. Choose it in Capture and press Run the rules again."
+   },
+   {
+    "at": "n",
+    "eq": 12,
+    "why": "Your rules don't give exactly 12 alerts: 6 beacons from 10.40.2.31, 4 requests with a quote from 198.51.100.88 and 2 Client Hellos to files.dropzone-share.example. Read the From, To and Info columns to see what is extra or missing."
+   },
+   {
+    "at": "hits",
+    "has": [
+     1,
+     9,
+     21,
+     27,
+     36,
+     38,
+     40,
+     42,
+     44,
+     46,
+     51,
+     57
+    ],
+    "why": "Your rules miss one of the 12 attack packets: the 6 beacons, the 4 quoted requests or the 2 uploads."
+   },
+   {
+    "at": "hits",
+    "only": [
+     1,
+     9,
+     21,
+     27,
+     36,
+     38,
+     40,
+     42,
+     44,
+     46,
+     51,
+     57
+    ],
+    "why": "Your rules alert on a packet that is not part of the attack. Read the From, To and Info columns of the extra alert."
+   }
+  ]
+ },
+ "id": "ids-hornbill",
+ "files": [
+  "README.txt",
+  "office-mirror.pcap"
+ ]
+}

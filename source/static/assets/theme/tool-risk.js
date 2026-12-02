@@ -79,7 +79,7 @@
     F.r("done").addEventListener("click", function () {
       var p = problems(rows), high = rows.filter(function (r) { return r.likelihood * r.impact >= 15; }).length;
       F.msg(rows.length + " risks, " + high + " high. " + (p.length ? p.length + " things to fix in the register." : "Every risk has an owner, a treatment and a date."));
-      F.ready({ rows: rows, n: high, blank: [] }, "Risk register: " + rows.length + " risks, " + high + " high");
+      F.ready({ rows: rows, n: high, problems: p, byAsset: rows.reduce(function (o, r) { var s = r.likelihood * r.impact; o[r.asset || ""] = { likelihood: r.likelihood, impact: r.impact, score: s, level: level(s), treatment: r.treatment, owner: r.owner || "", control: r.control || "", due: r.due || "" }; return o; }, {}), blank: [] }, "Risk register: " + rows.length + " risks, " + high + " high");
     });
     var sent = [];
     F.r("scan").addEventListener("click", function () {
@@ -93,9 +93,12 @@
     var init = F.saved || F.st;
     F.note("Loading…");
     F.files().then(function (fs) {
-      var files = K.textFiles(fs), csvName = Object.keys(files).filter(function (n) { return /risk.*\.csv$/i.test(n); })[0], got = K.shared("risk", K.caseKey(files));
+      var files = K.textFiles(fs), recheck = function () { var g = K.shared("risk", K.caseKey(files)); sent = g && Array.isArray(g.rows) ? g.rows : []; F.r("scan").hidden = !sent.length; }, csvName = Object.keys(files).filter(function (n) { return /risk.*\.csv$/i.test(n); })[0], got = K.shared("risk", K.caseKey(files));
       sent = got && Array.isArray(got.rows) ? got.rows : [];
       F.r("scan").hidden = !sent.length;
+      el.addEventListener("focusin", recheck);
+      el.addEventListener("pointerenter", recheck);
+      if (typeof global.addEventListener === "function") global.addEventListener("focus", function () { if (document.body.contains(el)) recheck(); });
       rows = Array.isArray(init.rows) ? init.rows.map(norm) : csvName ? K.csv(files[csvName]).map(norm) : [];
       F.note((csvName ? "from " + csvName : "") + (sent.length ? (csvName ? ", " : "") + sent.length + " accepted risk" + (sent.length === 1 ? "" : "s") + " waiting from the Vulnerability scanner" : ""));
       draw();

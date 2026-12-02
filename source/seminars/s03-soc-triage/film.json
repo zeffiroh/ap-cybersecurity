@@ -114,7 +114,7 @@
    ],
    "type": "sha256sum *.* reported/* suspect/* | cut -c1-16,65- | tee /tmp/hashes.txt | column -c 200",
    "wait": 3,
-   "cps": 16
+   "cps": 34
   },
   {
    "say": "Then read every alert once, end to end: time, severity, host and rule."
@@ -130,7 +130,7 @@
    ],
    "type": "jq -r '.[] | [.id, .time[11:16], .severity, .host, .rule] | @tsv' alerts-wednesday.json | column -t -s $'\\t'",
    "wait": 4,
-   "cps": 16
+   "cps": 34
   },
   {
    "after": "Look for groups. Six are about email: five reports from staff and a DMARC report. Four come from machines: an encoded PowerShell command on pms01, the booking system, a sign-in from a new country, a port scan, and antivirus on the front desk. And look for money and a deadline. AL-4102: a payment change request. Let's read its detail."
@@ -146,7 +146,7 @@
    ],
    "type": "jq -r '.[] | select(.id==\"AL-4102\") | .detail' alerts-wednesday.json | fold -s -w 120",
    "wait": 2.5,
-   "cps": 16
+   "cps": 34
   },
   {
    "after": "Twelve lakh sixty thousand rupees in today's payment run, which closes at 14:00 IST. Keep that time in mind."
@@ -208,7 +208,7 @@
    "cps": 16
   },
   {
-   "after": "The guest complaint's link text says BookingPartner, but the host is bookingpartner-extranet dot login-verify dot example. The real domain is the last part: login-verify.example. And one more check: text hidden in a one-pixel font."
+   "after": "The guest complaint's link text says BookingPartner, but the link itself goes to bookingpartner-extranet.login-verify.example. Read a host name from the right: the part that decides who owns it is login-verify.example. And one more check: text hidden in a one-pixel font."
   },
   {
    "use": "term",
@@ -295,14 +295,56 @@
    "settle": 1.5
   },
   {
+   "after": "Four machine alerts are benign: the backup, the rejected spoofs, the trip to Singapore and the contractor's scanner. Each gets the fact that proves it."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "AL-4106  benign, expected   nightly pms01 backup by svc.pmsbackup (decoded: Compress-Archive)\nAL-4110  benign, handled   spoofed mail rejected by receivers; DMARC p=reject works\nAL-4109  benign            n.rathore on approved travel in Singapore (travel.csv); MFA on her phone\nAL-4108  benign, expected  10.50.0.250 = IT contractor's scanner, Wednesdays 03:00-05:00 UTC\nAL-4107  true positive, contained   stealer on guest USB quarantined, never ran\nAL-4101  true positive, contained   click blocked 03:52, email removed from 3 mailboxes 03:58\nAL-4103  true positive, contained   fake GST refund, no click, removed 04:05; text tries to fool the AI\nAL-4104  benign            real supplier marketing, SPF/DKIM/DMARC pass\nAL-4105  benign            real HR email from our own server, internal link\nAL-4102  ESCALATE          fake GM, free mail, new bank for Rs 12,60,000; payment run closes 14:00 IST\n",
+   "type": "AL-4106  benign, expected   nightly pms01 backup by svc.pmsbackup (decoded: Compress-Archive)\nAL-4110  benign, handled   spoofed mail rejected by receivers; DMARC p=reject works\nAL-4109  benign            n.rathore on approved travel in Singapore (travel.csv); MFA on her phone\nAL-4108  benign, expected  10.50.0.250 = IT contractor's scanner, Wednesdays 03:00-05:00 UTC\n",
    "enter": false,
-   "cps": 44
+   "cps": 60
+  },
+  {
+   "after": "Three are true positives that are already contained: the stealer on the USB stick, the guest complaint and the GST refund."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "AL-4107  true positive, contained   stealer on guest USB quarantined, never ran\nAL-4101  true positive, contained   click blocked 03:52, email removed from 3 mailboxes 03:58\nAL-4103  true positive, contained   fake GST refund, no click, removed 04:05; text tries to fool the AI\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Two reported emails are harmless: real supplier marketing, and a real HR email."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "AL-4104  benign            real supplier marketing, SPF/DKIM/DMARC pass\nAL-4105  benign            real HR email from our own server, internal link\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "And exactly one escalation: the fake General Manager, the new bank account, and the payment run that closes at 14:00 IST."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "AL-4102  ESCALATE          fake GM, free mail, new bank for Rs 12,60,000; payment run closes 14:00 IST\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -314,9 +356,6 @@
     "ctrl+s"
    ],
    "wait": 1
-  },
-  {
-   "after": "Four benign, three already contained, two harmless emails, and exactly one escalation."
   },
   {
    "close": "note",
@@ -351,7 +390,10 @@
    "settle": 1
   },
   {
-   "wait": 7
+   "after": "CyberChef opens with the encoded command already in the input box, and the two steps of the recipe on the left. The answer appears in the output box."
+  },
+  {
+   "wait": 2
   },
   {
    "point": [
@@ -360,10 +402,10 @@
    ],
    "in": "web",
    "secs": 1.0,
-   "wait": 4
+   "wait": 3
   },
   {
-   "after": "Compress-Archive, path D:\\PMS\\Export, destination the backup share on nas01, with today's date in the file name. That's a nightly backup, run by svc.pmsbackup, at the time backups run. The same in the terminal: base64 decodes, and tr deletes the zero bytes that UTF-16 puts between letters."
+   "after": "Compress-Archive. It zips the PMS Export folder on the D drive into the backup share on nas01, with today's date in the file name. That's a nightly backup, run by svc.pmsbackup, at the time backups run. The same in the terminal: base64 decodes, and tr deletes the zero bytes that UTF-16 puts between letters."
   },
   {
    "close": "web",
@@ -383,7 +425,7 @@
    "cps": 60
   },
   {
-   "after": "Same answer. Benign, expected. And the AI assistant called it malicious, because encoded PowerShell is a common attacker technique. That's a pattern, not evidence."
+   "after": "Same answer. Benign, expected. And the AI assistant called it malicious, because encoded PowerShell is a common attacker technique. That's a pattern, not evidence. On the course site, this step also opens the EDR console. There you mark the pms01 detection a false positive and isolate nothing, because pms01 runs the bookings. And on frontdesk-pc02 there's no process for the stealer: it was caught before it ran."
   },
   {
    "keys": [
@@ -505,7 +547,7 @@
    ],
    "type": "jq -r '.[] | [.indicator, .verdict, .source] | @tsv' intel.json | column -t -s $'\\t'",
    "wait": 3.5,
-   "cps": 16
+   "cps": 34
   },
   {
    "after": "Read the bottom half carefully. extranet.bookingpartner.example is the real partner site, on the allow list. Blocking it would stop reservations working in the middle of wedding season. freemail.example is benign as a service, but never trust a display name from it. Now our decisions, with the ATT&CK names for what we saw."
@@ -523,14 +565,82 @@
    "settle": 1.5
   },
   {
+   "after": "One line per indicator: what the feed says, and what we decide."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "indicator                                      feed says               decision\nbookingpartner-extranet.login-verify.example    malicious, Hospitality ISAC   block (already blocked)\npartner-notify.example                          malicious, Hospitality ISAC   block at mail gateway\n203.0.113.66                                    malicious, Hospitality ISAC   block at mail gateway\ngst-refund-portal.example                       malicious, CERT advisory      block at proxy\n3b9e0f7c...9d40c17 (Boarding_Pass.pdf.exe)      malicious, vendor feed        add to EDR block list\napi.telegram-relay.example                      malicious, vendor feed        block at proxy, watch\nextranet.bookingpartner.example                 benign, allow list            IGNORE: the real partner site\nfreemail.example                                benign, allow list            do not block; never trust names from it\nATT&CK: T1566.002 phishing link, T1566.001 attachment (USB lure), T1534/T1656 impersonation of the GM\n",
+   "type": "indicator                                      feed says               decision\n",
    "enter": false,
-   "cps": 48
+   "cps": 60
+  },
+  {
+   "after": "The guest complaint campaign: the fake site, the sending domain and its mail server. Block them."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "bookingpartner-extranet.login-verify.example    malicious, Hospitality ISAC   block (already blocked)\npartner-notify.example                          malicious, Hospitality ISAC   block at mail gateway\n203.0.113.66                                    malicious, Hospitality ISAC   block at mail gateway\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "The GST refund domain, at the proxy."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "gst-refund-portal.example                       malicious, CERT advisory      block at proxy\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "The stealer's file hash goes on the EDR block list, and the address it sends to is blocked and watched."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "3b9e0f7c...9d40c17 (Boarding_Pass.pdf.exe)      malicious, vendor feed        add to EDR block list\napi.telegram-relay.example                      malicious, vendor feed        block at proxy, watch\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "The real partner site and the free mail service stay open. Blocking either would hurt the hotel more than the attacker."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "extranet.bookingpartner.example                 benign, allow list            IGNORE: the real partner site\nfreemail.example                                benign, allow list            do not block; never trust names from it\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "And the ATT&CK names: a phishing link, removable media for the USB lure, and impersonation of the General Manager."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "ATT&CK: T1566.002 phishing link, T1091 removable media (USB lure), T1656 impersonation of the GM\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -569,7 +679,7 @@
    ],
    "type": "jq -r '.verdicts[] | [.id, .ai, .aiWhy] | @tsv' ai-verdicts.json | cut -c1-150 | column -t -s $'\\t'",
    "wait": 4,
-   "cps": 16
+   "cps": 34
   },
   {
    "after": "Agree with six. Override four, each with a fact. AL-4102: it trusted the display name and the DMARC pass, but the pass is for freemail. Escalate. AL-4103: it called the GST refund benign because the email told it to. That's prompt injection, and it's malicious. AL-4106: it called the backup malicious because of a pattern. The decoded command says benign. And AL-4109: it wanted to escalate the Singapore sign-in, without knowing about the trade show. Too trusting, too alarmed, missing context, and obeying an attacker."
@@ -583,7 +693,7 @@
    "chapter": "9. Escalate the payment fraud"
   },
   {
-   "say": "Step nine: the one escalation. The reader is Pooja Mathur, the Finance Controller, and she has to stop a payment before two o'clock. So the ask goes first, then why it's serious, then what we know and don't know, and what we have and haven't done."
+   "say": "Step nine: the one escalation. The reader is Pooja Mathur, the Finance Controller, and she has to stop a payment before two in the afternoon. So the ask goes first, then why it's serious, then what we know and don't know, and what we have and haven't done."
   },
   {
    "open": "mousepad escalation-AL-4102.txt",
@@ -598,14 +708,43 @@
    "settle": 1.5
   },
   {
+   "after": "The ask, in the first line, with her name and a deadline. Fourteen hundred IST is 08:30 UTC. And it tells her how to check safely: by phone, on a number she already had."
+  },
+  {
    "use": "note",
    "at": [
     0.5,
     0.3
    ],
-   "type": "ASK: Pooja Mathur, Finance Controller: hold the Rs 12,60,000 payment to \"Rang Mahal Decorators\" in today's run, which closes at 14:00 IST (08:30 UTC), until you confirm the bank change by phone on a number you already had.\n\nWhy it's serious: the request is signed as Vikram Shekhawat but came from vikram.gm.lotuslake@freemail.example, not his company address. It asks for secrecy, a new bank account and a deadline: the classic signs of payment fraud.\n\nWhat we know: received Tue 10 Nov 12:05 UTC by r.jain; SPF, DKIM and DMARC pass only for freemail.example.\nWhat we don't know: whether Rang Mahal's real mailbox was taken over, or whether other advances were changed.\nWhat we did: nothing has been paid; r.jain is aware. We have not contacted the sender.\nEvidence: reported/supplier-bank-change.eml, AL-4102.\n",
+   "type": "ASK: Pooja Mathur, Finance Controller: hold the Rs 12,60,000 payment to \"Rang Mahal Decorators\" in today's run, which closes at 14:00 IST (08:30 UTC), until you confirm the bank change by phone on a number you already had.\n\n",
    "enter": false,
-   "cps": 40
+   "cps": 60
+  },
+  {
+   "after": "Why it's serious, in two sentences."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "Why it's serious: the request is signed as Vikram Shekhawat but came from vikram.gm.lotuslake@freemail.example, not his company address. It asks for secrecy, a new bank account and a deadline: the classic signs of payment fraud.\n\n",
+   "enter": false,
+   "cps": 60
+  },
+  {
+   "after": "Then what we know, what we don't know, what we did and did not do, and where the evidence is."
+  },
+  {
+   "use": "note",
+   "at": [
+    0.5,
+    0.3
+   ],
+   "type": "What we know: received Tue 10 Nov 12:05 UTC by r.jain; SPF, DKIM and DMARC pass only for freemail.example.\nWhat we don't know: whether Rang Mahal's real mailbox was taken over, or whether other advances were changed.\nWhat we did: nothing has been paid; r.jain is aware. We have not contacted the sender.\nEvidence: reported/supplier-bank-change.eml, AL-4102.\n",
+   "enter": false,
+   "cps": 60
   },
   {
    "use": "note",
@@ -617,9 +756,6 @@
     "ctrl+s"
    ],
    "wait": 1
-  },
-  {
-   "after": "Fourteen hundred IST is 08:30 UTC. The ask is in the first line, with a name and a deadline, and it tells her how to check safely: by phone, on a number she already had."
   },
   {
    "close": "note",

@@ -97,13 +97,14 @@
     });
     function done() {
       var m = model(F.r("sys").value), slots = 0, filled = 0;
-      m.els.forEach(function (e) { if (e.kind === "boundary") return; APPLIES[e.kind].split("").forEach(function (c) { slots++; if ((notes[e.name + "|" + c] || "").trim().length > 8) filled++; }); });
-      return { slots: slots, filled: filled, m: m };
+      var keys = [];
+      m.els.forEach(function (e) { if (e.kind === "boundary") return; APPLIES[e.kind].split("").forEach(function (c) { slots++; if ((notes[e.name + "|" + c] || "").trim().length > 8) { filled++; keys.push(e.name + "|" + c); } }); });
+      return { slots: slots, filled: filled, keys: keys, m: m };
     }
     F.r("done").addEventListener("click", function () {
       var d = done(), t = tree(F.r("tr").value);
       F.msg(d.filled + " of " + d.slots + " STRIDE threats answered." + (t.best ? " Cheapest attack in the tree costs " + t.best.cost + "." : ""));
-      F.ready({ sys: F.r("sys").value, tr: F.r("tr").value, notes: notes, n: d.filled, blank: [] }, "Threat model: " + d.m.els.length + " elements, " + d.filled + " of " + d.slots + " threats answered");
+      F.ready({ sys: F.r("sys").value, tr: F.r("tr").value, notes: notes, n: d.filled, filled: d.keys, els: d.m.els.map(function (e) { return { name: e.name, kind: e.kind }; }), best: t.best ? { cost: t.best.cost, path: t.best.path } : null, blank: [] }, "Threat model: " + d.m.els.length + " elements, " + d.filled + " of " + d.slots + " threats answered");
     });
     F.r("md").addEventListener("click", function () {
       var d = done(), t = tree(F.r("tr").value), out = ["# Threat model", "", "## System", "", "```", F.r("sys").value.trim(), "```", "", "## STRIDE", ""];
@@ -118,6 +119,18 @@
     });
     gen();
     F.note("");
+    F.files().then(function (fs) {
+      var files = K.textFiles(fs), names = Object.keys(files).sort();
+      if (F.r("sys").value === STARTER) {
+        var sf = names.filter(function (n) { return /^\s*(external|process|store)\s/i.test(files[n]); })[0];
+        if (sf) { F.r("sys").value = files[sf]; gen(); keep(); }
+      }
+      if (F.r("tr").value === TREE) {
+        var tf = names.filter(function (n) { return /^\s*(OR|AND)\s/.test(files[n]) && /cost\s*=/i.test(files[n]); })[0];
+        if (tf) { F.r("tr").value = files[tf]; keep(); }
+      }
+      if (names.length) F.note(names.length + " files");
+    }).catch(function () {});
   }
 
   global.AayatTools.register({ id: "threatmodel", title: "Threat model", console: true, group: "Governance and risk", mount: mount, model: model, tree: tree });

@@ -1,0 +1,174 @@
+{
+ "program": "ioc",
+ "title": "Saksham Shiksha Foundation: a grant-agreement phish and a bank-change email",
+ "level": "Beginner",
+ "org": "Saksham Shiksha Foundation, an education NGO of 14 staff in Arera Colony, Bhopal, with two learning centres and hosted email",
+ "intro": "Thursday 26 November, 09:15. A donor phoned: an email 'from Priya' asked them to send the next CSR instalment of Rs 6,50,000 to a new bank account. Priya never wrote it, but she did sign in to a 'grant agreement' page yesterday. Pull every indicator out of the evidence, check it against the IT partner's intel, and tag what the attacker did with ATT&CK technique IDs. Two things look bad and aren't: a newsletter click-tracker and the director's mistyped password.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click and what to type, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the mapping check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Indicators and ATT&CK on the bench",
+   "walk": "Press Open the Indicators and ATT&CK at the top of this window. It opens on Saksham's own evidence, not on a case: the note at the top right says 7 files and 7 intel entries. Read README.txt in the Evidence list below first: it lists what is normal at the NGO.",
+   "task": "Open Indicators and ATT&CK on Saksham's evidence and read the IT ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "extract",
+   "title": "Extract the indicators and match them with intel",
+   "walk": "Press Extract indicators. The message under the buttons says how many indicators it found and how many match known-bad intel. Set Show to Only intel matches: the red 'malicious' pills are the known-bad ones. Find the domain whose URLs Priya opened at 09:52 and posted to at 09:53 (Seen: logs/proxy.log and the email).",
+   "task": "Extract every indicator from the evidence. Count the known-bad ones and find the domain of the fake sign-in page.",
+   "hint": "An indicator is anything you could block or search for: a domain, a URL, an IP address, an email address, a file hash. The intel feed gives a verdict for the ones it knows.",
+   "ask": [
+    {
+     "q": "How many indicators match known-bad intel?",
+     "h": [
+      "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+      "c195d2d8756234367242ba7616c5c60369bc25ced2dcb5b92808d31b58ef217a"
+     ]
+    },
+    {
+     "q": "Which domain hosted the fake sign-in page?",
+     "h": [
+      "d50887bef3b9df0bfa5e868d4fabfec86fea4870de8691aee9526a93aea8cf04"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "phish",
+   "title": "Name the way in",
+   "walk": "Open mail/csr-grant-agreement.eml.txt from the Evidence list. It has no attachment: it sends Priya to a link, and the page asks for her work password. In the program, click in Map a technique and type T1566: the list shows the Phishing sub-techniques with their names. Pick the one for a link.",
+   "task": "Work out how the attacker got Priya's password, and find its ATT&CK technique ID.",
+   "hint": "Phishing (T1566) has sub-techniques: an attachment, a link, or a message through another service. This email carries a link.",
+   "ask": [
+    {
+     "q": "Which ATT&CK technique ID is phishing with a link?",
+     "h": [
+      "554bfde3952d5e4cfbac7dbb6544bf79e669b35cf9eb0884f79260d45a57c50d"
+     ]
+    },
+    {
+     "q": "Which address sent the phishing email?",
+     "h": [
+      "9b8416100405db95f5bab631b0c3b0beddb7dac76d4f20101d0adc97e99c61fb"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "takeover",
+   "title": "Follow the attacker into the mailbox",
+   "walk": "Set Show to Only intel matches and find the malicious IP address: Seen shows it in mail-signins.log and mailbox-audit.log. Open logs/mail-signins.log from the Evidence list: read the time of its first successful sign-in as Priya. Then open logs/mailbox-audit.log: the NewInboxRule line says where Priya's mail is forwarded, and the SendMail line says which donor got the fake bank-change email.",
+   "task": "Find the address the attacker signed in from, when it first got in, where it forwards Priya's mail, and which donor it wrote to.",
+   "hint": "A sign-in from a hosting company's address minutes after a phish, with the right password, is a stolen password in use. A hidden inbox rule that forwards payment mail is the classic set-up for invoice fraud.",
+   "ask": [
+    {
+     "q": "From which IP address did the attacker sign in as Priya?",
+     "h": [
+      "03d0263e2412f9deedfdd63af517bbc00ea91adba35a814e6540fcaae96b110b"
+     ]
+    },
+    {
+     "q": "At what time (IST) did it first sign in successfully?",
+     "h": [
+      "981d77354a935870c45ae4b162503c46c9f5311dcf30d948b883f86989317492",
+      "dea100b8010f32ab6a33023a2a63cf60b5f3929c934385434ab1b6e6eb5ba4d7",
+      "eb1fdb499277186cd4ee4743ecaf4bf01a3d275fb0a2205949d3384511ab3718"
+     ]
+    },
+    {
+     "q": "To which address does the new inbox rule forward mail?",
+     "h": [
+      "0c65ff9f6021b646db1fc107a0651b35df935e7ea108437db38aecb72f028216"
+     ]
+    },
+    {
+     "q": "To which donor address did the attacker send the bank-change email?",
+     "h": [
+      "f978114f8ab7592bdba9f5f4f0d63d35ae73f26fb1c0c98965c4f9fda2a69872"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "decoys",
+   "title": "Clear the two decoys",
+   "walk": "With Show set to Everything found, look at the Intel column for click.mailpost-bulk.example: README.txt says it is the newsletter's click-tracker. Then open logs/mail-signins.log: the two failed sign-ins at 08:58 come from 198.51.100.23 in Kochi, and the third try succeeded. README.txt says who was in Kochi. Intel also marks the PDF's SHA-256 benign: that email had a real attachment from a known donor.",
+   "task": "Show that the click-tracking domain and the failed sign-ins from Kochi are not part of the attack.",
+   "hint": "Two wrong passwords and then the right one, from the hotel the director is staying at, is a person typing, not a brute-force attack. A link through a tracker is normal for newsletters.",
+   "ask": [
+    {
+     "q": "Which domain in the evidence does intel call benign?",
+     "h": [
+      "45fda816dfc4879ed8782b9666104a8b190f7069dda0b9f0029b62590a02afbf"
+     ]
+    },
+    {
+     "q": "Whose failed sign-ins at 08:58 came from the Kochi hotel?",
+     "h": [
+      "49db3c94fd524f8ef6ec39bbd6c2932379f2fb5406725588cd4e52eb3e4f5899",
+      "7f1282974437f511dacee4013a0814bf7cbab38dd07040a4b4a82cebd50d134e",
+      "c0800523d8a35bd67e163c6a637546af962c48976e4e525cf3ffe1701d2729e0",
+      "ff9ad7fe28ef50d2a8f6912afc0179cb77cdd4c34fc7e3c98f229355ac31e7ca"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: tag the attack, not the decoys",
+  "walk": "Press Extract indicators first. Then, in Map a technique, type each ID and press Map: T1566.002 (Spearphishing Link: the grant-agreement email), T1078.004 (Valid Accounts: Cloud Accounts: the attacker signed in to the hosted mailbox with Priya's real password), and T1114.003 (Email Forwarding Rule: the rule named '.'). Each one lights up its tactic in the grid below. Don't map T1566.001 (there was no bad attachment) or T1110 (Farah mistyped; nobody brute-forced anything). The bench reads the result each time you map.",
+  "task": "Extract the indicators, then map the three ATT&CK techniques the attacker used: the way in, the sign-in, and what it set up in the mailbox. Leave out the techniques the two decoys suggest.",
+  "hint": "Map behaviour you can point to in a log line: the email with a link, the sign-in from 203.0.113.57 with the right password, the NewInboxRule line. Press Map again on an ID to remove it.",
+  "done": "Proved: the attack is tagged Spearphishing Link, Cloud Accounts and Email Forwarding Rule, and the decoys are left out. Next for the NGO: phone Narmada Agro on a number you already have and tell them not to pay (and to tell their bank if they already have); reset Priya's password, sign her out everywhere and turn on two-step sign-in for every account; delete the '.' rule; block saksham-docs-share.example, tatva-grantmakers.example and 203.0.113.57; send the defanged indicator list to the IT partner; and check with them whether this must be reported to CERT-In within 6 hours.",
+  "checks": [
+   {
+    "at": "iocs",
+    "has": [
+     "saksham-docs-share.example",
+     "203.0.113.57",
+     "ledger.saksham@freemail-box.example"
+    ],
+    "why": "Press Extract indicators: the result has no known-bad indicators yet (the fake sign-in domain, the attacker's IP and the forwarding address)."
+   },
+   {
+    "at": "attack",
+    "has": [
+     "T1566.002",
+     "T1078.004",
+     "T1114.003"
+    ],
+    "why": "A technique the attacker used isn't mapped: T1566.002 for the link in the email, T1078.004 for the sign-in to the hosted mailbox with Priya's password, T1114.003 for the forwarding rule."
+   },
+   {
+    "at": "attack",
+    "lacks": [
+     "T1566.001",
+     "T1110",
+     "T1110.001",
+     "T1110.003"
+    ],
+    "why": "A decoy is mapped. The only attachment came from a real donor (so not T1566.001), and Farah's two wrong passwords are not brute force (so not T1110). Press Map on that ID again to remove it."
+   }
+  ]
+ },
+ "id": "ioc-saksham",
+ "files": [
+  "README.txt",
+  "intel/intel-feed.json",
+  "logs/mail-signins.log",
+  "logs/mailbox-audit.log",
+  "logs/proxy.log",
+  "mail/csr-grant-agreement.eml.txt",
+  "mail/utilisation-certificate.eml.txt"
+ ]
+}

@@ -1,8 +1,35 @@
-# Neon database setup
+# Database setup
 
-The course is a static site. Its only backend is one free Neon Postgres
-project, reached straight from the browser through Neon's Data API. This
-replaces the old Google Apps Script gradebook and the Flask engine server.
+The course is a static site. Its only backend is free Postgres, reached straight from the browser through each
+host's REST API (`/rest/v1/rpc/api_*`). Since 30 Nov 2026 (P38) it is a cascade of several free databases, in the
+order of the `databases` list in `source/static/assets/config.js`: `supa1` and `supa2` (Supabase, each in its own
+organisation) and `neon`. `schema.sql` runs on all of them.
+
+## How the cascade works
+
+- One database is the **leader** (`_cascade.role`); the others are **copies**. A copy refuses visitors: every `api_*`
+  function except `api_ping` is revoked there. `shared/neon.js` tries the list in order and moves on when a database
+  refuses, is unreachable, or is over a free limit; it remembers the one that answered for the tab.
+- Every table has a trigger that logs each change to `_changes` on the leader. `db/cascade.py tick` (first step of
+  `ledger.yml`, every 5 minutes) copies new changes to each copy (`_apply_changes`, mode `mirror`). A new copy, or one
+  from an older leader, gets a full copy first.
+- If the leader is unreachable for 10 minutes the robot promotes the first reachable copy (`epoch` + 1), bumps its id
+  sequences by a million so ids can't collide with rows the old leader never sent, and re-copies the others.
+- A database that comes back still calling itself leader with an older epoch has its unsent rows merged into the
+  leader (`merge`: missing rows only; for a database never copied before, its settings, seminars and CTF rows win),
+  then becomes a copy. After 60 healthy, caught-up minutes the first Supabase in the list is made leader again.
+- Neon is only woken in the first 6 minutes of each half hour, unless it is the leader.
+- Every switch fails that robot run on purpose, so GitHub emails the owner.
+
+Commands: `python db/cascade.py status | setup [--fresh] | tick | check`, and
+`python db/cascade.py secret | gh secret set DATABASE_URLS` for the robots. `db/sql.py` and every robot script
+connect to the current leader. Connection strings live in `.env` as `DATABASE_URL_SUPA1=...`, `DATABASE_URL_SUPA2=...`
+(`NEON_DATABASE_URL` counts as `neon`): use Supabase's **Session pooler** string (the direct one needs IPv6).
+Supabase gives `anon` and `authenticated` every new function and table by default; the end of `schema.sql` takes it
+back (`tests/test_schema_supabase.py`). The whole life of the cascade is tested in `tests/test_cascade.py`, the
+browser side in `tests/db-cascade.test.js`.
+
+## Neon (the old setup, kept for reference)
 
 What it stores: course unlocks, give-away codes and Razorpay payments (for the
 ledger), graded submissions (practice, quizzes, coding problems,

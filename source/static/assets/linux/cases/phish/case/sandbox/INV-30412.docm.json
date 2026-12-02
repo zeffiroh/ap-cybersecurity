@@ -1,0 +1,157 @@
+{
+ "sample": "INV-30412.docm",
+ "sha256": "608f9563e4d68e9bbe2ed55866eda1a39010003e4035990020ccceb80e7d0450",
+ "size": 48733,
+ "type": "Word document with macros (OOXML, .docm)",
+ "from": "case/invoice.eml (attachment link) and proxy.log",
+ "needs": {
+  "os": "win10",
+  "office": true,
+  "network": true,
+  "click": "Enable Content"
+ },
+ "evasion": {
+  "sleep_s": 0,
+  "vm_check": false,
+  "note": "The macro only runs when the reader clicks Enable Content."
+ },
+ "procs": [
+  {
+   "pid": 1,
+   "ppid": 0,
+   "image": "WINWORD.EXE",
+   "cmd": "WINWORD.EXE /n C:\\Users\\analyst\\Downloads\\INV-30412.docm",
+   "t": 0
+  },
+  {
+   "pid": 2,
+   "ppid": 1,
+   "image": "cmd.exe",
+   "cmd": "cmd.exe /c start /min powershell.exe -File C:\\Users\\Public\\upd.ps1",
+   "t": 14
+  },
+  {
+   "pid": 3,
+   "ppid": 2,
+   "image": "powershell.exe",
+   "cmd": "powershell.exe -NoProfile -WindowStyle Hidden -File C:\\Users\\Public\\upd.ps1",
+   "t": 15
+  },
+  {
+   "pid": 4,
+   "ppid": 3,
+   "image": "svchost-upd.exe",
+   "cmd": "C:\\Users\\Public\\svchost-upd.exe",
+   "t": 39
+  },
+  {
+   "pid": 5,
+   "ppid": 3,
+   "image": "schtasks.exe",
+   "cmd": "schtasks /create /tn UpdCheck /sc onlogon /tr C:\\Users\\Public\\svchost-upd.exe",
+   "t": 60
+  }
+ ],
+ "files": [
+  {
+   "op": "write",
+   "path": "C:\\Users\\Public\\upd.ps1",
+   "sha256": "51060ac2773e3d933301c55d74093cfa167de89a5d6fae5212948d2938afe638",
+   "by": 1
+  },
+  {
+   "op": "write",
+   "path": "C:\\Users\\Public\\upd.cfg",
+   "sha256": "ec6403a4f2d1847613e3a324e35b536c6114e288245b2ff94afaff3e6a074f37",
+   "by": 1
+  },
+  {
+   "op": "write",
+   "path": "C:\\Users\\Public\\svchost-upd.exe",
+   "sha256": "3753b9feba052dd133333c16e62f6adeeb6985f2999fc5d97ab190d85024f506",
+   "by": 3,
+   "needs": "network"
+  },
+  {
+   "op": "delete",
+   "path": "C:\\Users\\Public\\upd.ps1",
+   "by": 3
+  }
+ ],
+ "registry": [
+  {
+   "op": "set",
+   "key": "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tree\\UpdCheck",
+   "name": "Id",
+   "value": "{A04C11F2-7E19-4B3B-8C2E-21F0B9D6E334}",
+   "by": 5
+  }
+ ],
+ "mutex": [
+  "Global\\ksl-mutex-4471"
+ ],
+ "dns": [
+  {
+   "q": "cdn-update-check.net",
+   "a": "198.51.100.140",
+   "by": 3
+  }
+ ],
+ "http": [
+  {
+   "method": "GET",
+   "url": "http://cdn-update-check.net/s2.bin",
+   "status": 200,
+   "by": 3
+  },
+  {
+   "method": "POST",
+   "url": "https://cdn-update-check.net/api/v1/hello",
+   "status": 200,
+   "by": 4
+  },
+  {
+   "method": "POST",
+   "url": "https://cdn-update-check.net/api/v1/keys",
+   "status": 200,
+   "by": 4
+  }
+ ],
+ "signatures": [
+  {
+   "text": "An Office program started a command shell",
+   "attack": "T1566.001",
+   "score": 3
+  },
+  {
+   "text": "PowerShell with a hidden window and no profile",
+   "attack": "T1059.001",
+   "score": 3
+  },
+  {
+   "text": "Downloads a program and runs it",
+   "attack": "T1105",
+   "score": 3
+  },
+  {
+   "text": "Creates a scheduled task that runs at log on",
+   "attack": "T1053.005",
+   "score": 3
+  },
+  {
+   "text": "A program with a system process name in C:\\Users\\Public",
+   "attack": "T1036.005",
+   "score": 2
+  },
+  {
+   "text": "Asks its server for encryption keys, like ransomware",
+   "attack": "T1486",
+   "score": 4
+  }
+ ],
+ "screens": [
+  "Word: a blurred invoice from Kestrel Logistics with a yellow bar: 'This document was created in a newer version. Click Enable Content to view.'",
+  "Nothing visible after the click. The document still shows the blurred invoice."
+ ],
+ "score": 9
+}

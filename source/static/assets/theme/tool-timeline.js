@@ -7,13 +7,13 @@
     ".tt-box .tt-src{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-top:6px}.tt-box .tt-src label{display:flex;gap:4px;align-items:center}";
 
   function events(files) {
-    var siem = global.AayatTools.get("siem");
-    if (!siem || !siem.engine) return [];
-    var idx = siem.engine.index(files), seen = {};
-    return idx.events.filter(function (e) { return e._time != null; }).slice().sort(function (a, b) { return a._time - b._time; }).map(function (e) {
+    var siem = global.AayatTools.get("siem"), disk = global.AayatTools.get("disk"), out = [], seen = {};
+    if (siem && siem.engine) out = siem.engine.index(files).events.filter(function (e) { return e._time != null; }).slice().sort(function (a, b) { return a._time - b._time; }).map(function (e) {
       seen[e.source] = (seen[e.source] || 0) + 1;
       return { t: Math.round(e._time * 1000), src: e.source, raw: String(e._raw || ""), key: e.source + "#" + seen[e.source] + "@" + e._time };
     });
+    if (disk && disk.tagged) out = out.concat(disk.tagged(files)).sort(function (a, b) { return a.t - b.t; });
+    return out;
   }
   function iso(t) { return new Date(t).toISOString().replace(".000Z", "Z").replace("T", " "); }
   function gap(ms) {

@@ -71,7 +71,7 @@ detection:
     SubjectUserName|endswith: '$'
   condition: selection and not filter_dcs
 falsepositives:
-  - Azure AD Connect or similar sync accounts (exclude by name)
+  - Directory sync accounts that really replicate (exclude them by name)
 level: critical
 tags:
   - attack.credential-access
@@ -93,6 +93,20 @@ ROOT CAUSES, one per link
 DETECTIONS: kerberoast-rc4.yml, dcsync.yml (tested on dc01: 6 and 2 hits, 0 on normal)
 """
 
+def rows(text, *cuts):
+    lines = text.splitlines(keepends=True)
+    edges = [0, *cuts, len(lines)]
+    return ["".join(lines[a:b]) for a, b in zip(edges, edges[1:])]
+
+
+def talk_and_type(parts, lines, cps=60):
+    assert len(parts) == len(lines), (len(parts), len(lines))
+    out = []
+    for line, part in zip(lines, parts):
+        out += [after(line), write(part, cps=cps)]
+    return out
+
+
 scenes = [
  chapter("Opening"),
  files_window(),
@@ -104,11 +118,11 @@ scenes = [
 
  chapter("1. Who's who"),
  say("Step one: who's who. An attacker who gets into a network doesn't start with exploits. They start by reading the directory. So we read it first. users.csv is every account."),
- cmd("column -t -s, identity/users.csv | cut -c1-170", 4),
+ cmd("column -t -s, identity/users.csv | cut -c1-170", 4, cps=30),
  after("Twelve accounts. Notice the pairs and the leftovers: Kavya Nair has a normal account and an admin account. Pooja Das left in September and is disabled. Tanvi Mehta is a contractor leaving at the end of December. Who has no MFA?"),
  cmd("awk -F, '$7==\"no\" {print $1, \"-\", $4}' identity/users.csv", 2.5),
  after("And ad_edges.csv is the relationship graph: each line is one thing one account or group can do to another."),
- cmd("column -t -s, identity/ad_edges.csv | cut -c1-150", 4),
+ cmd("column -t -s, identity/ad_edges.csv | cut -c1-150", 4, cps=30),
  clear,
 
  chapter("2. Review access like an auditor"),
@@ -124,57 +138,64 @@ scenes = [
  cmd("python3 paths.py h.verma Domain-Admins", 3),
  cmd("dot -Tpng graph.dot -o graph.png && echo drawn", 3),
  {"open": ["firefox-esr", "--new-window", "file:///case/graph.png"], "window": "graph.png", "as": "img", "geometry": [60, 50, 1800, 960], "timeout": 60, "settle": 2},
- wait(4),
- after("The red path: h.verma is in Helpdesk, Helpdesk can reset svc-sql's password, svc-sql is a Server-Admin, Server-Admins are admins on app02, adm.k.nair's password is saved on app02, and adm.k.nair is a Domain Admin. Five hops, and no exploit anywhere. Every arrow is a setting someone chose."),
+ after("Graphviz has drawn every edge in the directory. The grey arrows are harmless on their own. The red ones are the path."),
+ after("The red path: h.verma is in Helpdesk, Helpdesk can reset svc-sql's password, svc-sql is a Server-Admin, Server-Admins are admins on app02, adm.k.nair's password is saved on app02, and adm.k.nair is a Domain Admin. Six hops, and no exploit anywhere. Every arrow is a setting someone chose."),
  close("img"),
  clear,
 
  chapter("4. The kerberoast in the logs"),
  say("Step four: the twist. The attacker didn't need the password reset at all. In Kerberos, any domain user can ask for a service ticket for any account that has a service name. Part of that ticket is encrypted with a key made from the service account's password. If it uses the old RC4 cipher, the attacker can guess passwords against it offline, and the domain never sees a failed login. That's kerberoasting. Zeek's Kerberos log, by cipher:"),
  cmd("grep -v '^#' captured/zeek-kerberos.log | awk -F'\\t' '{print $8}' | sort | uniq -c", 2.5),
- cmd("grep rc4 captured/zeek-kerberos.log | awk -F'\\t' '{print $2, $5, $6}'", 3),
+ cmd("grep rc4 captured/zeek-kerberos.log | awk -F'\\t' '{print $2, $5, $6}'", 3, cps=30),
  after("Twenty-seven normal AES tickets, and six RC4 tickets, all asked for by h.verma from 10.60.2.31, the helpdesk PC, for six service accounts in a row. The domain controller saw the same thing as event 4769 with encryption type 0x17."),
- cmd("jq -r 'select(.EventID==4769 and .Data.TicketEncryptionType==\"0x17\") | [.TimeCreated[11:19], .Data.TargetUserName, .Data.ServiceName] | @tsv' eventlogs/dc01-Security.jsonl", 3),
+ cmd("jq -r 'select(.EventID==4769 and .Data.TicketEncryptionType==\"0x17\") | [.TimeCreated[11:19], .Data.TargetUserName, .Data.ServiceName] | @tsv' eventlogs/dc01-Security.jsonl", 3, cps=45),
+ after("Six tickets in ten seconds, from 09:14:31, one for each service account."),
  clear,
 
  chapter("5. From a service account to the domain"),
  say("Step five: at 10:05, svc-sql starts doing things on app02. dc01's log has no 4724, the event for a password reset, so the likelier answer is the cracked ticket: svc-sql's password was weak enough to guess."),
- cmd("jq -r '[.TimeCreated[11:19], .EventID, .Data.TargetUserName // .Data.SubjectUserName, .Data.IpAddress // \"\", .Data.CommandLine // \"\"] | @tsv' eventlogs/app02-Security.jsonl", 3.5),
+ cmd("jq -r '[.TimeCreated[11:19], .EventID, .Data.TargetUserName // .Data.SubjectUserName, .Data.IpAddress // \"\", .Data.CommandLine // \"\"] | @tsv' eventlogs/app02-Security.jsonl", 3.5, cps=45),
  after("A network logon as svc-sql from the helpdesk PC, special privileges, then reg save of the SECURITY and SYSTEM hives: together they hold the saved passwords of scheduled tasks, including adm.k.nair's. Then findstr searches every PowerShell script for AccessKey. Now the domain controller, event 4662 with the replication rights."),
- cmd("jq -r 'select(.EventID==4662 or (.EventID==4624 and .Data.TargetUserName==\"adm.k.nair\")) | [.TimeCreated[11:19], .EventID, .Data.SubjectUserName // .Data.TargetUserName, .Data.IpAddress // \"\", .Data.Properties // \"\"] | @tsv' eventlogs/dc01-Security.jsonl", 3.5),
- after("Every two hours DC02, the other domain controller, replicates: that's normal, and its name ends in a dollar sign because it's a computer. At 11:41, adm.k.nair, a person, logged on from app02 and asked for the same replication rights. That's DCSync: pretending to be a domain controller to copy every password hash in the domain."),
+ cmd("jq -r 'select(.EventID==4662 or (.EventID==4624 and .Data.TargetUserName==\"adm.k.nair\")) | [.TimeCreated[11:19], .EventID, .Data.SubjectUserName // .Data.TargetUserName, .Data.IpAddress // \"\", .Data.Properties // \"\"] | @tsv' eventlogs/dc01-Security.jsonl", 3.5, cps=45),
+ after("Every two hours DC02, the other domain controller, replicates: that's normal, and its name ends in a dollar sign because it's a computer. At 11:40, adm.k.nair, a person, logged on from 10.60.1.22, which is app02. A minute later the same account asked for the same replication rights. That's DCSync: pretending to be a domain controller to copy every password hash in the domain."),
  clear,
 
  chapter("6. The cloud side, one key in a script"),
  say("Step six: the cloud side. The findstr found what it was looking for."),
  cmd("cat captured/app02-sync-ps1.txt", 2.5),
  after("An access key written straight into the script, so the nightly job can upload the KPI file. Now the cloud audit trail: every call, who made it, from where, and whether it worked."),
- cmd("jq -r '.[] | [.time[5:16], .identity, .action, .resource // \"\", .result, .source_ip] | @tsv' cloud/audit.json | column -t -s $'\\t'", 4),
+ cmd("jq -r '.[] | [.time[5:16], .identity, .action, .resource // \"\", .result, .source_ip] | @tsv' cloud/audit.json | column -t -s $'\\t'", 4, cps=40),
  after("From the office address, 203.0.113.60, reporting-sync does what it always does: PutObject, one KPI file a night. From 198.51.100.200, the same key asks who am I, lists every bucket, downloads four client files, then creates a user called ops-backup, gives it a policy and a key. ops-backup tries to stop the audit log and is denied by an organisation guardrail. That guardrail is why we can still read this."),
  clear,
 
  chapter("7. Least privilege, the policy diff"),
  say("Step seven: least privilege. The audit trail tells us exactly what reporting-sync needs: PutObject into nimbus-reports. It had Allow star on star. This script replays every logged call against a set of policies and gives two numbers: attacker actions still allowed, and normal actions broken."),
  cmd("python3 replay.py cloud/policies.json 198.51.100.200", 3),
- say("Now we write the reduced policy with jq, changing only reporting-sync, and replay again."),
- cmd("jq '(.identities[] | select(.name==\"reporting-sync\") | .policies) = [{\"name\":\"kpi-upload\",\"statements\":[{\"effect\":\"Allow\",\"actions\":[\"PutObject\"],\"resources\":[\"bucket/nimbus-reports/*\"]}]}]' cloud/policies.json > policies-new.json && python3 replay.py policies-new.json 198.51.100.200", 3.5),
+ after("With today's policy, nine attacker actions are still allowed, every one of the calls from 198.51.100.200 that worked, and no normal action is broken. Now we write the reduced policy with jq, changing only reporting-sync, and replay again."),
+ cmd("jq '(.identities[] | select(.name==\"reporting-sync\") | .policies) = [{\"name\":\"kpi-upload\",\"statements\":[{\"effect\":\"Allow\",\"actions\":[\"PutObject\"],\"resources\":[\"bucket/nimbus-reports/*\"]}]}]' cloud/policies.json > policies-new.json && python3 replay.py policies-new.json 198.51.100.200", 3.5, cps=50),
  after("Zero and zero. The attacker's calls would all have failed, and the nightly upload still works. A policy that stops the attacker but breaks the upload isn't a fix, it's an outage."),
  clear,
 
  chapter("8. Detections for next time"),
  say("Step eight: detections for next time. Two Sigma rules. The first: a service ticket with RC4 for an account that isn't a computer."),
  cmd("sed -n '6,16p' rules/kerberoast-rc4.yml", 2.5),
- cmd("zircolite -e eventlogs/dc01-Security.jsonl -r rules/kerberoast-rc4.yml 2>&1 | grep -E 'Matched|Detections'", 6),
+ cmd("zircolite -e eventlogs/dc01-Security.jsonl -r rules/kerberoast-rc4.yml 2>&1 | grep -E 'Matched|Detections'", 3, cps=34),
  after("Six, the six roasted accounts, and none of the twenty-seven normal tickets. The second: replication rights asked for by anything that isn't a computer account."),
  cmd("sed -n '6,17p' rules/dcsync.yml", 2.5),
- cmd("zircolite -e eventlogs/dc01-Security.jsonl -r rules/dcsync.yml 2>&1 | grep -E 'Matched|Detections'", 6),
+ cmd("zircolite -e eventlogs/dc01-Security.jsonl -r rules/dcsync.yml 2>&1 | grep -E 'Matched|Detections'", 3, cps=34),
  after("Two hits, both adm.k.nair at 11:41, and DC02's regular replication stays quiet. A rule isn't finished when it matches the attack. It's finished when it also stays quiet on a normal day."),
  clear,
 
  chapter("9. The fix, hop by hop"),
  say("Step nine: the fix, in the order that matters. Containment first, so the attacker can't use what they have. Then rebuild trust in the domain, because after a DCSync you assume they have every password. Then the root causes, one for each link in the chain."),
  edit("fix.txt"),
- write(FIX, cps=44),
+ *talk_and_type(rows(FIX, 1, 4, 6, 12), [
+  "The title, with the company and the date.",
+  "Contain now: shut the attacker's cloud user and key, reset the three accounts they used, and remove the remote tool.",
+  "Rebuild trust: after a DCSync, reset krbtgt twice, ten hours apart, and every privileged and service account.",
+  "Then the root causes, one fix for each link: MFA, the inherited reset right, RC4 and weak service passwords, the saved admin password, and the key with Allow star.",
+  "And the two detections, with their test results.",
+ ]),
  save_note(),
  close("note"),
  clear,

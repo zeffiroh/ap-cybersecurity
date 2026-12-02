@@ -1,0 +1,139 @@
+{
+ "program": "sandbox",
+ "title": "Mogra Pharma: three files from the helpdesk, one of them bad",
+ "level": "Beginner",
+ "org": "Mogra Pharma, a medicine distributor in Indore, 300 staff, three files sent to the security team",
+ "intro": "Wednesday 25 November. The helpdesk has sent three files people were worried about: a shipping label script, a free PDF tool and an accounts software update. Look each one up, detonate it in the lab with the right settings, and decide. One is malicious, one is a nuisance, and one only looks scary.",
+ "levels": {
+  "walk": "Walkthrough: every step says which settings to pick, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the findings check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Malware sandbox on the bench",
+   "walk": "Press Open Malware sandbox at the top of this window. Read README.txt in the Evidence list first: it says where each file came from.",
+   "task": "Open the Malware sandbox on the bench's three samples and read the helpdesk note (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "lookup",
+   "title": "Look the hash up before you run anything",
+   "walk": "Pick Shipping_Label_7731.js and press Look up the hash first. The feed has never seen this exact file.",
+   "task": "Check whether the shipping label script is already known to the threat feed.",
+   "hint": "A known hash can save a detonation. An unknown hash only means nobody has reported this exact file yet.",
+   "ask": [
+    {
+     "q": "Is the script's hash already known as malicious in intel.json? (yes or no)",
+     "h": [
+      "9390298f3fb0c5b160498935d79cb139aef28e1c47358b4bbba61862b9c26e59"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "thin",
+   "title": "A run that shows nothing",
+   "walk": "Keep Windows 10 with Office, 60 s, tick Network on, and press Detonate. The report is thin. Read why.",
+   "task": "Detonate the script with a 60-second run and find out why the report is nearly empty.",
+   "hint": "Some samples wait before acting, so a short sandbox run ends before they wake up. Nothing happened is not the same as clean.",
+   "ask": [
+    {
+     "q": "About how many seconds does the script wait before it acts?",
+     "h": [
+      "2ff8bba5176a0f20ce09b9c2e5dd0f8a7fe304575b55705bf95ade93e4315167",
+      "582310784a7ede6fcc4708daff416598ac1100407f46986725efb212950047cb",
+      "6638cd011ece71835624e64c7b1bdce13dd5a64f568092c2b9899b7281b093e7",
+      "9ae2bdd7beedc2e766c6b76585530e16925115707dc7a06ab5ee4aa2776b2c7b"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "full",
+   "title": "Run it long enough",
+   "walk": "Set Run time to 300 s and Detonate again. Open Behaviour and Network.",
+   "task": "Get a full report for the script: what it starts, which domain it calls, and how it stays.",
+   "hint": "Behaviour shows the process tree and the Run key; Network shows the DNS name and the download.",
+   "ask": [
+    {
+     "q": "Which domain does it call?",
+     "h": [
+      "6009bd3ca5381679c4175e0f72abc1e73ecd9cf72a542869d58064a421b88a01"
+     ]
+    },
+    {
+     "q": "Which program runs the downloaded DLL?",
+     "h": [
+      "29fdefe98feb6ccf1607830920797de1369e1e74bd27180c04637993d95965e4",
+      "c7e6e3becb343cfec4d3732c04ba6b65d9d4291af3b8080974a2a4c4c95f0e3a"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "others",
+   "title": "Judge the other two by their behaviour",
+   "walk": "Detonate PDFeasy_Setup.exe and TallyPrime_Update_6.2.exe with clicks and network on, 180 s. Read the Report and Behaviour of each.",
+   "task": "Decide what the PDF tool and the accounts update are.",
+   "hint": "Changing the start page and showing adverts is adware: unwanted, not an attack. A signed vendor installer that stops and restarts its own service is normal.",
+   "ask": [
+    {
+     "q": "What kind of program is PDFeasy_Setup.exe? (one word)",
+     "h": [
+      "08a61e996b7fb02039fb38d80dea42f15a87373ecb8f01e13ed08fe1d11f47e0",
+      "16448a9280e36c19331b5838d32978cf69849ae1c174958fa359a9808ea592d1",
+      "927cc633d8f6bd69b6d063a4fa91d07388c84499fa4a9a37e71379ef5d5afbe5"
+     ]
+    },
+    {
+     "q": "Is the TallyPrime update malicious? (yes or no)",
+     "h": [
+      "9390298f3fb0c5b160498935d79cb139aef28e1c47358b4bbba61862b9c26e59"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: block the script's domain and show the block works",
+  "walk": "Pick Shipping_Label_7731.js and run it at 300 s with network on. In Network press Block in the lab firewall next to parcel-trackr.example, then Detonate again: the DNS answer is blocked and no DLL arrives. Keep the run in Our isolated lab. Press Save my findings.",
+  "task": "Show, in the lab, that blocking the script's domain stops its second stage, after the thin run taught you why it first looked clean. Don't use a public sandbox. Save my findings.",
+  "hint": "Proving a block in the lab before you ask the network team for it saves a change that does nothing. A public sandbox would show the attacker their file has been found.",
+  "done": "Proven. The script waits two and a half minutes, then downloads a DLL from parcel-trackr.example and runs it with rundll32, staying through a Run key. With the domain blocked, nothing arrives. Next: block parcel-trackr.example on the real firewall and web filter, search the proxy log for anyone who already reached it, remove the ParcelSync Run key wherever it exists, and send the IOCs to Indicators. Tell the PDFeasy user to uninstall it; let the accounts update go ahead.",
+  "checks": [
+   {
+    "at": "proven",
+    "has": [
+     "parcel-trackr.example"
+    ],
+    "why": "The block isn't proven: block parcel-trackr.example in Network, then detonate the script again."
+   },
+   {
+    "at": "lesson",
+    "has": [
+     "Shipping_Label_7731.js"
+    ],
+    "why": "Run the script short first (60 s) to see the thin report, then long (300 s)."
+   },
+   {
+    "at": "public",
+    "eq": false,
+    "why": "A sample went to a public sandbox. That tells the attacker their file has been found; use the isolated lab."
+   }
+  ]
+ },
+ "id": "sandbox-mogra",
+ "files": [
+  "README.txt",
+  "intel.json",
+  "sandbox/PDFeasy_Setup.exe.json",
+  "sandbox/Shipping_Label_7731.js.json",
+  "sandbox/TallyPrime_Update_6.2.exe.json"
+ ]
+}

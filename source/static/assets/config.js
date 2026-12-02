@@ -1,8 +1,9 @@
 window.APCYBER_CONFIG = {
-  neon: {
-    authUrl: "https://ep-mute-sound-b6w4s5va.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth",
-    dataApiUrl: "https://ep-mute-sound-b6w4s5va.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1"
-  }
+  databases: [
+    { name: "supa1", url: "https://rldbeniennopggvicarw.supabase.co", key: "sb_publishable_-LCvRCtSfJKUKUncQtuvlg_5vMIRYVi" },
+    { name: "supa2", url: "https://krplvpuhjuvprlremsci.supabase.co", key: "sb_publishable_sP7mlhirYcqhnkzxHhsbrQ_WaaoE8hg" },
+    { name: "neon", authUrl: "https://ep-mute-sound-b6w4s5va.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth", dataApiUrl: "https://ep-mute-sound-b6w4s5va.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1" }
+  ]
 };
 
 window.APCYBER_PAYWALL = {

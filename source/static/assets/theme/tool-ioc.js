@@ -89,7 +89,9 @@
       var host = ioc.value.replace(/^https?:\/\//i, "").split(/[/:?#]/)[0].toLowerCase();
       if (db[host]) return db[host];
     }
+    if (ioc.type === "email" && ioc.value.indexOf("@") > 0) return lookup(db, { type: "domain", value: ioc.value.split("@").pop().toLowerCase() });
     if (/^domain/.test(ioc.type)) {
+      if (db[ioc.value]) return db[ioc.value];
       var parts = ioc.value.split(".");
       for (var i = 1; i < parts.length - 1; i++) if (db[parts.slice(i).join(".")]) return db[parts.slice(i).join(".")];
     }

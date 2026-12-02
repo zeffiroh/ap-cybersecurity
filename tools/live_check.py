@@ -105,7 +105,7 @@ def check_videos():
         sys.path.insert(0, str(ROOT / "db"))
         from sql import url
     except Exception:
-        return None, ["Videos not checked: needs  pip install \"psycopg[binary]==3.2.3\"  and NEON_DATABASE_URL in .env"]
+        return None, ["Videos not checked: needs  pip install \"psycopg[binary]==3.2.3\"  and SUPABASE_DATABASE_URL or NEON_DATABASE_URL in .env"]
     try:
         with psycopg.connect(url(), connect_timeout=20) as db:
             sem = db.execute("select title, youtube, published from seminars order by sort, id").fetchall()

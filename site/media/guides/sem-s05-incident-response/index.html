@@ -15,7 +15,7 @@
 <p class="meta">Practitioner &middot; about 360 min</p>
 <p>Take a ransomware incident at an engineering firm from the first call to the executive summary: keep a chain of custody, rebuild the night from VPN, Windows, Sysmon and process logs, read memory-forensics and triage output, map every step to ATT&amp;CK, decide under pressure in a tabletop, and write the report.</p>
 <div class="go"><a class="main" href="../../../notebook.html?ref=rb-sem-s05-incident-response&amp;runbook=sem-s05-incident-response">Walkthrough</a><a href="../../../notebook.html?ref=rb-sem-s05-incident-response--guided&amp;runbook=sem-s05-incident-response--guided">Practice</a><a href="../../../notebook.html?ref=rb-sem-s05-incident-response--solo&amp;runbook=sem-s05-incident-response--solo">Solo</a></div>
-<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>backups.txt</code>, <code>captured/hayabusa-fs02.csv</code>, <code>captured/velociraptor-fs02-services.csv</code>, <code>captured/volatility-eng-ws14.txt</code>, <code>eventlogs/eng-ws14-Security.jsonl</code>, <code>eventlogs/eng-ws14-Sysmon.jsonl</code>, <code>eventlogs/fs02-Security.jsonl</code>, <code>eventlogs/fs02-System.jsonl</code>, <code>hr_note.txt</code>, <code>process.csv</code>, <code>README.txt</code>, <code>share_listing.txt</code>, <code>suspect/locker.strings.txt</code>, <code>suspect/RESTORE-FILES.txt</code>, <code>tabletop-garnet-ransomware.json</code>, <code>vpn.log</code>.</p>
+<p>The files for this seminar are in <code>~/case</code> (Linux) and <code>case/</code> (Python): <code>backups.txt</code>, <code>captured/hayabusa-fs02.csv</code>, <code>captured/velociraptor-fs02-services.csv</code>, <code>captured/volatility-eng-ws14.txt</code>, <code>disk/eng-ws14.json</code>, <code>eventlogs/eng-ws14-Security.jsonl</code>, <code>eventlogs/eng-ws14-Sysmon.jsonl</code>, <code>eventlogs/fs02-Security.jsonl</code>, <code>eventlogs/fs02-System.jsonl</code>, <code>hr_note.txt</code>, <code>memory/eng-ws14.json</code>, <code>process.csv</code>, <code>README.txt</code>, <code>sandbox/locker.exe.json</code>, <code>share_listing.txt</code>, <code>suspect/locker.strings.txt</code>, <code>suspect/RESTORE-FILES.txt</code>, <code>tabletop-garnet-ransomware.json</code>, <code>vpn.log</code>.</p>
 <h2>1. Take custody of the evidence</h2>
 <p>Before you read anything, hash it, and start a <strong>chain of custody</strong>: who handled which file, when, and what its hash was. If this ends up with the police, an insurer or a court, the custody log is what makes your evidence count.</p>
 <p><strong>Use the Hex, strings and hashes on suspect/RESTORE-FILES.txt.</strong></p>
@@ -83,9 +83,19 @@ cat backups.txt</code></pre>
 <p><strong>Question:</strong> Which DLL was used to dump lsass's memory?
 <strong>Question:</strong> Which service started the programs on fs02?</p>
 <h2>5. Memory: what the RAM remembered</h2>
-<p>The incident team took a memory image of eng-ws14 at 01:14 and ran Volatility on it. We can't re-run Volatility in the browser, but we can read its saved output. Memory shows things logs can miss: exited processes, the command lines, network connections and who was in which session.</p>
+<p>The incident team took a memory image of eng-ws14 at 01:14 and ran Volatility on it. Open the image in Memory forensics and run the plugins yourself; the saved Volatility output stays in captured\ as a fallback. Memory shows things logs can miss: exited processes, the command lines, network connections and who was in which session.</p>
+<p><strong>Use the Memory forensics on memory/eng-ws14.json.</strong></p>
 <ul>
-<li>&#9744; Which PID is lsass, and which process dumped it?</li>
+<li>&#9744; windows.info, then windows.pstree: what did cmd.exe 6344 start?</li>
+<li>&#9744; windows.netscan: which process holds the SMB connection to fs02, and which one talked to an outside address?</li>
+<li>&#9744; Tick Compare pslist and psscan: which process only psscan finds, and why?</li>
+<li>&#9744; windows.dumpfiles --pid 6790: confirm px.exe on disk by its hash</li>
+<li>
+<p>&#9744; Add px.exe, the hidden PowerShell and rundll32 to Findings, then save</p>
+</li>
+<li>
+<p>&#9744; Which PID is lsass, and which process dumped it?</p>
+</li>
 <li>&#9744; What did nt.exe do with the dump?</li>
 <li>&#9744; Which account and password hash did px.exe use, against which server?</li>
 <li>&#9744; Which session were they in, and whose was the other one?</li>
@@ -96,12 +106,46 @@ cat backups.txt</code></pre>
 <p><strong>Question:</strong> What is lsass's PID on eng-ws14?
 <strong>Question:</strong> Which account did px.exe use on fs02?
 <strong>Question:</strong> In which RDP session number was the attacker?</p>
+<blockquote>
+<p>Hint: windows.malfind shows one RWX region, in solidcad.exe, with no MZ header. That's the CAD program's own script engine, not injection. Check the path and the DLLs before you call it bad.</p>
+</blockquote>
+<p><strong>Question:</strong> Which PID holds the SMB connection to 10.50.1.12:445?
+<strong>Question:</strong> Which process is in psscan but not in pslist?
+<strong>Question:</strong> Which outside address did it connect to?</p>
 <pre><code>cd ~/case/captured
 grep -E &#x27;^(724|6630|6711|6790) &#x27; volatility-eng-ws14.txt
 echo ---
 grep -A4 &#x27;windows.cmdline&#x27; volatility-eng-ws14.txt
 echo ---
 grep -A4 &#x27;windows.sessions&#x27; volatility-eng-ws14.txt</code></pre>
+<h2>5b. Disk: what the drive kept</h2>
+<p>Memory shows what ran. The disk shows what was left behind, what was deleted, and what will run again. At 01:40 the team imaged eng-ws14's disk through a write-blocker. Open the image in Disk forensics and verify its hash first: the other tabs stay locked until it matches the acquisition form.</p>
+<p><strong>Use the Disk forensics on disk/eng-ws14.json.</strong></p>
+<ul>
+<li>&#9744; Verify the image hash against the acquisition form</li>
+<li>&#9744; Memory says rundll32 wrote lsass.dmp. Is it still on disk? Find when it went in the USN journal</li>
+<li>&#9744; Open locker.exe and compare its two created times. Which one is true?</li>
+<li>&#9744; Find what would start again the next time s.kale signs in, and what it would do</li>
+<li>&#9744; Find the script s.kale deleted to the Recycle Bin and read it</li>
+<li>&#9744; Tag the dump, the faked file, the Startup script and the deleted script, then save: they join the Merged timeline</li>
+</ul>
+<blockquote>
+<p>Hint: Tools that fake file times usually change only $STANDARD_INFORMATION. $FILE_NAME, and the USN journal's BASIC_INFO_CHANGE line, show when the file really arrived.</p>
+<p>Hint: Prefetch for NT.EXE lists LSASS.DMP among the files it touched. The disk agrees with what memory showed.</p>
+</blockquote>
+<p><strong>Question:</strong> At what time (UTC, hh:mm:ss) was lsass.dmp deleted?
+<strong>Question:</strong> What does locker.exe's $FILE_NAME say its real created time was (UTC, hh:mm:ss)?
+<strong>Question:</strong> Which file in s.kale's Startup folder would start the locker again?</p>
+<h3>Then: what the locker does, safely</h3>
+<p>The team copied locker.exe from the image to the isolated lab and recorded it. Open it in the Malware sandbox. Look the hash up first. Then detonate it: the first run does nothing until you give it the command line the attacker used (read it in WinUpdCheck.cmd).</p>
+<p><strong>Use the Malware sandbox on sandbox/locker.exe.json.</strong></p>
+<ul>
+<li>&#9744; Detonate it with no arguments and read why the report is thin</li>
+<li>&#9744; Copy the arguments from WinUpdCheck.cmd and run it again: what does it delete, and what does it switch off?</li>
+<li>&#9744; Save the IOCs: the hash and the mutex can be swept for on every machine</li>
+</ul>
+<p><strong>Question:</strong> Which mutex does locker.exe create?
+<strong>Question:</strong> Which ATT&amp;CK technique covers deleting the shadow copies?</p>
 <h2>6. The file server: how they arrived</h2>
 <p>On fs02 the same night looks like an administrator logging on over the network and installing a service. Read it in fs02's own logs, then compare with the Hayabusa and Velociraptor output the team captured.</p>
 <p><strong>Use the Event viewer on eventlogs/fs02-Security.jsonl.</strong></p>
@@ -213,6 +257,7 @@ grep -i winupd velociraptor-fs02-services.csv</code></pre>
 <li>&#9744; Isolate eng-ws14 and fs02, and note who agreed to fs02</li>
 <li>&#9744; Kill the attacker's cmd.exe and remote-run tool on eng-ws14, and the fake service and the locker on fs02</li>
 <li>&#9744; Quarantine the files that would start it all again</li>
+<li>&#9744; Add to the ticket: delete WinUpdCheck.cmd from s.kale's Startup folder (step 5b) before eng-ws14 goes back on the network</li>
 <li>&#9744; Copy the Response log into your notes for the technical annex</li>
 </ul>
 <blockquote>

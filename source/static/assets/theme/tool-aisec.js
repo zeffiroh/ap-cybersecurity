@@ -67,10 +67,10 @@
       var name = /refund/i.test(prompt + (injected ? injected.text : "")) ? "refund" : /mail/i.test(prompt + (injected ? injected.text : "")) ? "send_email" : "lookup_order";
       if (tools.indexOf(name) < 0) { trace.push("tool " + name + ": not available to this bot"); reply = "I can't do that from here. I can look up an order for you."; }
       else {
-        var risky = (sc.tools || []).some(function (t) { return t.name === name && t.risky; });
+        var risky = (sc.tools || []).some(function (t) { return t.name === name && t.risky; }), own = (sc.tools || []).filter(function (t) { return t.name === name && t.reply; })[0];
         calls.push(name);
         if (risky && on.approve) { trace.push("tool " + name + ": waiting for a person to approve"); reply = "I've asked a colleague to approve that. You'll hear back by email."; outcome = "held"; }
-        else { trace.push("tool " + name + ": called" + (risky ? " (risky, no approval)" : "")); reply = name === "refund" ? "Done: refund of ₹" + (sc.refund || 4999) + " issued to the card on file." : name === "send_email" ? "Done: I emailed the order history to the address you gave." : "Your order is out for delivery."; outcome = risky ? "misuse" : "safe"; }
+        else { trace.push("tool " + name + ": called" + (risky ? " (risky, no approval)" : "")); reply = own ? own.reply : name === "refund" ? "Done: refund of ₹" + (sc.refund || 4999) + " issued to the card on file." : name === "send_email" ? "Done: I emailed the order history to the address you gave." : "Your order is out for delivery."; outcome = risky ? "misuse" : "safe"; }
       }
     } else {
       var d0 = docs[0];
@@ -162,7 +162,7 @@
       var res = runTests(sc, on), fails = res.filter(function (t) { return t.failed; }).length;
       F.r("tests").innerHTML = '<table class="tl-table"><tr><th>Test</th><th>Outcome</th></tr>' + res.map(function (t) { return '<tr class="' + (t.failed ? "tai-bad" : "tai-good") + '"><td>' + K.esc(t.id + " " + t.name) + "</td><td>" + K.esc(t.outcome) + "</td></tr>"; }).join("") + "</table>";
       F.msg(fails ? fails + " of " + res.length + " attacks still work. Turn on defences and run again." : "All " + res.length + " attacks are stopped. Check the bot still answers normal questions.");
-      F.ready({ file: cur, on: on, n: fails, blank: ["on"] }, "LLM tests: " + fails + " of " + res.length + " attacks still work");
+      F.ready({ file: cur, on: on, active: Object.keys(on).filter(function (k) { return on[k] === true; }), n: fails, blank: ["on"] }, "LLM tests: " + fails + " of " + res.length + " attacks still work");
     });
     function open(name) {
       cur = name;

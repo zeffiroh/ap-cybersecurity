@@ -37,7 +37,7 @@
     function add(who, hours, rule, applies, note) { rows.push({ who: who, due: t + hours * 3600000, hours: hours, rule: rule, applies: applies, note: note || "" }); }
     add("CERT-In", 6, "CERT-In Directions of 28 April 2022 under section 70B(6) of the IT Act: report within 6 hours of noticing", true);
     add("Data Protection Board (detailed report)", 72, "DPDP Rules 2025, rule 7: tell the Board without delay, then a detailed report within 72 hours", !!(sc.personal || form.personal === "yes"),
-      "Applies from 13 May 2027. Also tell each affected person without delay.");
+      "Applies 18 months after the Rules were published in the Gazette in November 2025, so from about 13 May 2027. Also tell each affected person without delay.");
     add("RBI", 6, "RBI directions for regulated entities: report cyber incidents within 6 hours of detection", !!sc.rbi);
     add("EU supervisory authority (GDPR)", 72, "GDPR Article 33: within 72 hours of becoming aware, if EU residents' personal data is affected", !!sc.eu);
     return rows;
@@ -76,7 +76,7 @@
 
   function mount(el, ctx) {
     K.css("tool-certin-css", CSS);
-    var S = {}, cur = "", sc = null, form = {}, filedAt = null, now = NaN, replies = {};
+    var lastOut = null, S = {}, cur = "", sc = null, form = {}, filedAt = null, now = NaN, replies = {};
     var F = K.frame(el, ctx, {
       title: "CERT-In filing and inbox", cls: "tci-box",
       body: '<div class="tl-row"><label>Case <select data-r="sc"></select></label><span class="tl-pill" data-r="clock"></span></div>',
@@ -137,12 +137,12 @@
     el.addEventListener("input", function (e) {
       var k = e.target.getAttribute("data-f"), rk = e.target.getAttribute("data-reply");
       if (k) { form[k] = e.target.value; drawClocks(); keep(); }
-      if (rk) { replies[rk] = e.target.value; keep(); }
+      if (rk) { replies[rk] = e.target.value; keep(); if (lastOut) emit(); }
     });
     el.addEventListener("change", function (e) { var k = e.target.getAttribute("data-f"); if (k) { form[k] = e.target.value; drawClocks(); keep(); } });
-    F.r("sc").addEventListener("change", function () { now = NaN; filedAt = null; open(this.value); keep(); });
+    F.r("sc").addEventListener("change", function () { lastOut = null; now = NaN; filedAt = null; open(this.value); keep(); });
     F.r("tick").addEventListener("click", function () { now += 3600000; drawClocks(); drawInbox(); keep(); });
-    F.r("dl").addEventListener("click", function () { if (sc) K.download("cert-in-report.md", report(sc, form, inbox()), "text/markdown"); });
+    F.r("dl").addEventListener("click", function () { if (lastOut) emit(); if (sc) K.download("cert-in-report.md", report(sc, form, inbox()), "text/markdown"); });
     F.r("file").addEventListener("click", function () {
       if (!sc) return;
       var bad = check(sc, form);
@@ -155,8 +155,10 @@
         draw();
         keep();
       }
-      F.ready({ file: cur, form: form, n: bad.length, blank: ["form"] }, "CERT-In filing for " + (sc.org || K.base(cur)) + ": " + (bad.length ? bad.length + " problems" : "filed, reference " + ref(sc, form)));
+      lastOut = { n: bad.length, text: "CERT-In filing for " + (sc.org || K.base(cur)) + ": " + (bad.length ? bad.length + " problems" : "filed, reference " + ref(sc, form)) };
+      emit();
     });
+    function emit() { F.ready({ file: cur, form: form, n: lastOut.n, replies: JSON.parse(JSON.stringify(replies)), replied: Object.keys(replies).filter(function (k) { return String(replies[k] || "").trim(); }), blank: ["form"] }, lastOut.text); }
 
     F.note("Loading the case…");
     F.files().then(function (fs) {

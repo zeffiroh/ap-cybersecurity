@@ -1,0 +1,33 @@
+# Volatility 3 Framework 2.7.0 on disp-ws07-20261118-2350.raw (memory image taken 23:50 UTC Wednesday by the incident team)
+# Captured output: the image is 16 GB and stays with the evidence locker. This is the text the analyst saved.
+
+$ vol -f disp-ws07-20261118-2350.raw windows.pslist
+PID     PPID    ImageFileName   Offset(V)       Threads Handles SessionId       Wow64   CreateTime      ExitTime
+
+4       0       System          0xd20e1f2a8040  198     -       N/A     False   2026-11-16 02:10:04.000000      N/A
+708     596     lsass.exe       0xd20e20b4e080  10      -       0       False   2026-11-16 02:10:12.000000      N/A
+8012    7960    explorer.exe    0xd20e22c3a080  49      -       4       False   2026-11-18 22:05:30.000000      N/A
+8040    8012    cmd.exe         0xd20e22d81080  1       -       4       False   2026-11-18 22:06:10.000000      N/A
+8102    8040    rx.exe          0xd20e22f1b080  3       -       4       False   2026-11-18 22:09:44.000000      N/A
+
+$ vol -f disp-ws07-20261118-2350.raw windows.cmdline --pid 8040 8102
+PID     Process Args
+
+8040    cmd.exe "C:\Windows\System32\cmd.exe"
+8102    rx.exe  C:\ProgramData\vbk\rx.exe \\10.60.1.15 -u VFL\svc-filecopy -p ******** -s VFLSync -f C:\ProgramData\vbk\lk.exe
+
+$ vol -f disp-ws07-20261118-2350.raw windows.netscan --pid 8102
+Offset  Proto   LocalAddr       LocalPort       ForeignAddr     ForeignPort     State   PID     Owner   Created
+
+0xd20e2320a8b0  TCPv4   10.60.2.27      51877   10.60.1.15      445     ESTABLISHED     8102    rx.exe  2026-11-18 22:09:45.000000
+
+$ vol -f disp-ws07-20261118-2350.raw windows.sessions
+Session Type    Session ID      Process ID      Process Name    User Name       Create Time
+
+RDP-Tcp#4       4       8012    explorer.exe    VFL/p.bhoyar    2026-11-18 22:05:30.000000
+
+$ vol -f disp-ws07-20261118-2350.raw windows.registry.printkey --key "Software\Microsoft\Windows\CurrentVersion\Run"
+Last Write Time Hive Offset     Type    Key     Name    Data    Volatile
+
+2026-11-17 21:20:31.000000      0xd20e1a8c2000  REG_SZ  \REGISTRY\MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Run  VBK Agent       C:\ProgramData\vbk\bkagent.exe copy \\fs01\Consignees vault:vfl-2611/consignees --config C:\ProgramData\vbk\bkagent.conf  False
+2026-05-30 10:20:02.000000      0xd20e1a8c2000  REG_SZ  \REGISTRY\MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Run  SecurityHealth  %windir%\system32\SecurityHealthSystray.exe   False

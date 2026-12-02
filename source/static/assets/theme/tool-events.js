@@ -102,7 +102,7 @@
   function mount(el, ctx) {
     style();
     var st = ctx.state || {}, saved = ctx.saved || {}, answer = st.a && typeof st.a === "object" ? st.a : null;
-    var logs = {}, names = [], cur = "", list = [], shown = [], pick = null, tab = "general", last = null;
+    var logs = {}, names = [], cur = "", list = [], shown = [], pick = null, tab = "general", last = null, marked = [];
     el.classList.add("tl-box", "te-box");
     el.innerHTML = '<div class="tl-head"><b>Event viewer</b><small data-r="note"></small></div>' +
       '<div class="tl-row"><label>Event IDs <input data-r="ids" spellcheck="false" autocomplete="off" placeholder="4624, 4720-4732, -4634" size="18"></label>' +
@@ -114,18 +114,21 @@
       '<div class="te-lv" data-r="lv">' + LEVELS.map(function (l) { return '<label><input type="checkbox" value="' + esc(l) + '"> ' + ICON[l] + " " + esc(l) + "</label>"; }).join("") + "</div>" +
       '<p class="tl-msg" data-r="msg" role="status"></p>' +
       '<div class="te-wrap"><div class="te-logs" data-r="logs"><b>Event logs</b></div><div><div class="te-scroll" data-r="list"></div>' +
-      '<div class="te-detail" data-r="detail" hidden><div class="te-dtabs"><button data-t="general" class="on">General</button><button data-t="details">Details</button><button data-t="xml">XML</button></div><div class="te-dbody" data-r="dbody"></div></div></div></div>';
+      '<div class="te-detail" data-r="detail" hidden><div class="te-dtabs"><button data-t="general" class="on">General</button><button data-t="details">Details</button><button data-t="xml">XML</button><button type="button" class="btn" data-r="mark">Mark as evidence</button></div><div class="te-dbody" data-r="dbody"></div></div></div></div>';
     function r(n) { return el.querySelector('[data-r="' + n + '"]'); }
     function levels() { return Array.prototype.filter.call(r("lv").querySelectorAll("input"), function (i) { return i.checked; }).map(function (i) { return i.value; }).join(","); }
     function setLevels(v) { var want = String(v || "").split(","); r("lv").querySelectorAll("input").forEach(function (i) { i.checked = want.indexOf(i.value) >= 0; }); }
     function query() { return { ids: r("ids").value.trim(), src: r("src").value.trim(), q: r("q").value.trim(), lv: levels() }; }
-    function remember() { if (ctx.remember) { var q = query(); q.file = cur; ctx.remember(q); } }
+    function remember() { if (ctx.remember) { var q = query(); q.file = cur; q.marked = marked; ctx.remember(q); } }
+    function mkey(e) { return cur.replace(/^.*\//, "").replace(/\.jsonl$/i, "") + "|" + e.rec; }
+    function emit() { if (!last) last = { file: cur, ids: "", src: "", q: "", lv: "", n: shown.length }; last.marked = marked.slice(); if (ctx.emit) ctx.emit("result", last, "Event viewer: " + marked.length + " events marked as evidence"); }
 
     var init = saved.file != null ? saved : st;
     r("ids").value = init.ids || "";
     r("src").value = init.src || "";
     r("q").value = init.q || "";
     setLevels(init.lv);
+    if (Array.isArray(init.marked)) marked = init.marked.slice();
 
     function apply(quiet) {
       if (!cur) return;
@@ -138,7 +141,7 @@
       if (!quiet && typeof st.n === "number") text += shown.length === st.n ? " Same count as the recorded filter." : " The recorded filter showed " + st.n + ".";
       r("msg").textContent = text;
       if (!quiet) {
-        last = { file: cur, ids: q.ids, src: q.src, q: q.q, lv: q.lv, n: shown.length };
+        last = { file: cur, ids: q.ids, src: q.src, q: q.q, lv: q.lv, n: shown.length, marked: marked.slice() };
         if (ctx.emit) ctx.emit("result", last, "Event filter on " + cur + " (" + shown.length + ")");
         if (r("save")) r("save").disabled = false;
       }
@@ -151,7 +154,7 @@
     function draw() {
       r("list").innerHTML = '<table><tr><th>Level</th><th>Date and time</th><th>Source</th><th>Event ID</th><th>Task category</th></tr>' + shown.slice(0, SHOW).map(function (e, i) {
         var l = shownLevel(e);
-        return '<tr class="te-row' + (pick === i ? " on" : "") + '" data-i="' + i + '"><td>' + (ICON[l] || "") + " " + esc(l) + "</td><td>" + esc(when(e.time)) + "</td><td>" + esc(e.src) + "</td><td>" + e.id + "</td><td>" + esc(e.task) + "</td></tr>";
+        return '<tr class="te-row' + (pick === i ? " on" : "") + '" data-i="' + i + '"><td>' + (marked.indexOf(mkey(e)) >= 0 ? "&#9733; " : "") + (ICON[l] || "") + " " + esc(l) + "</td><td>" + esc(when(e.time)) + "</td><td>" + esc(e.src) + "</td><td>" + e.id + "</td><td>" + esc(e.task) + "</td></tr>";
       }).join("") + "</table>";
     }
 
@@ -159,7 +162,8 @@
       var e = shown[pick];
       if (!e) return;
       r("detail").hidden = false;
-      el.querySelectorAll(".te-dtabs button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-t") === tab); });
+      el.querySelectorAll(".te-dtabs button[data-t]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-t") === tab); });
+      r("mark").textContent = marked.indexOf(mkey(e)) >= 0 ? "Unmark" : "Mark as evidence";
       var log = cur.replace(/^.*\//, "").replace(/\.jsonl$/i, "");
       if (tab === "general") {
         r("dbody").innerHTML = '<div class="te-msg"></div><div class="te-grid">' + [["Log name", log], ["Source", e.src], ["Event ID", e.id], ["Level", e.level], ["Keywords", e.kw || "-"],
@@ -184,6 +188,15 @@
     }
 
     el.addEventListener("click", function (e) {
+      if (e.target.closest('[data-r="mark"]')) {
+        var ev = shown[pick];
+        if (!ev) return;
+        var k = mkey(ev), at = marked.indexOf(k);
+        if (at >= 0) marked.splice(at, 1); else marked.push(k);
+        r("msg").textContent = marked.length + " event" + (marked.length === 1 ? "" : "s") + " marked as evidence.";
+        var keepPick = pick; draw(); pick = keepPick; detail(); remember(); emit();
+        return;
+      }
       var t = e.target.closest("[data-log],[data-i],[data-t]");
       if (!t || !el.contains(t)) return;
       if (t.hasAttribute("data-log")) { open(t.getAttribute("data-log")); remember(); return; }

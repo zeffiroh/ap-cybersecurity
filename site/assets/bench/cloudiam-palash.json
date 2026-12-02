@@ -1,0 +1,166 @@
+{
+ "program": "cloudiam",
+ "title": "Palash Diagnostics: a leaked upload key, a ransom note in the reports bucket and two decoys",
+ "level": "Beginner",
+ "org": "Palash Diagnostics, a pathology lab in Kolkata that keeps patients' reports in cloud storage",
+ "intro": "Tuesday 24 November, 10:05. Overnight, someone used the lab system's upload key to read patients' reports, drop a ransom note in the reports bucket, make a new admin account and open the bucket to everyone. The key had been pasted into a public forum post. Find what the key could do, then give it only what it needs, so the replayed attack fails and the lab's normal work goes on.",
+ "levels": {
+  "walk": "Walkthrough: every step says where to click, and the hints are open.",
+  "practice": "Practice: each step says what to find, not where to click. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the replay check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open the Cloud IAM simulator on the bench",
+   "walk": "Press Open the Cloud IAM simulator at the top of this window. It opens on Palash's own policies (cloud/policies.json) and audit log. Read README.txt in the Evidence list below: it says what each identity should be allowed to do.",
+   "task": "Open the Cloud IAM simulator on Palash's evidence and read Sneha's ticket (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {
+    "opened": true
+   },
+   "ask": []
+  },
+  {
+   "id": "ask",
+   "title": "Ask what the leaked key may do",
+   "walk": "In the boxes under the policies, type Identity report-uploader, Action CreateUser, Resource user/test, From IP 198.51.100.61, leave MFA unticked, and press Would it be allowed?. The answer line names the policy that decided it.",
+   "task": "Ask the simulator whether report-uploader may create a new user from the attacker's address, and find which policy allows it.",
+   "hint": "The answer is ALLOW or DENY, then why: an explicit deny, the policy that allowed it, or nothing allowing it (an implicit deny).",
+   "ask": [
+    {
+     "q": "Would report-uploader be allowed to create a user? Answer allow or deny.",
+     "h": [
+      "410083735735a10e658a19edd1704e606c9dd112e225825b63fafeded766c8b9",
+      "8a798890fe93817163b10b5f7bd2ca4d25d84c52739a645a889c173eee7d9d3d",
+      "eabc01f12ec3e7cb6db0ada0f8f37323b0cfe6d08a2a73479e7d5b62d7e63529"
+     ]
+    },
+    {
+     "q": "Which policy allows it?",
+     "h": [
+      "cfdc129e475d7bb885854f7c3a86d34a35b662a1706e7585d7b88647b9535447"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "replay",
+   "title": "Replay the attack against today's policies",
+   "walk": "Check that the Attacker addresses box says 198.51.100.61, 198.51.100.62 (the simulator fills in addresses that never signed in normally). Press Replay the audit log against these policies. Read the line under the buttons, then find the one attacker row whose Now column says deny, and read its Why.",
+   "task": "Replay the audit log. Count how many attacker actions today's policies still allow, find the one that is already denied, and the account the attacker made.",
+   "hint": "Red rows are attacker actions that would still be allowed. A guardrail is a rule over the whole account that even an administrator can't get past.",
+   "ask": [
+    {
+     "q": "How many of the attacker's actions would today's policies still allow?",
+     "h": [
+      "1de0daa4b0092b548bcc2937d9e494cecb7c2b7d8b6244dc4f84e7d69504c221",
+      "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+      "c195d2d8756234367242ba7616c5c60369bc25ced2dcb5b92808d31b58ef217a"
+     ]
+    },
+    {
+     "q": "Which attacker action is already denied?",
+     "h": [
+      "709a53297bfd3838e6f41991e909a1e5ac762186ef6988acb5974475ce8a62a9"
+     ]
+    },
+    {
+     "q": "What is the name of the account the attacker created?",
+     "h": [
+      "bf099e5fc554cf5b56d67ae4f269231f7aa315ddeb30e0e30552c9c92b3993cf"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "buckets",
+   "title": "Check the buckets, and spot the public one that's fine",
+   "walk": "Press Check storage buckets. Read the Findings column for each bucket: a red finding means anyone can get in. Then read the Note column for lab-website.",
+   "task": "Find which bucket lets any principal in, and which bucket is public on purpose.",
+   "hint": "Public isn't always wrong: a website's images must be readable by everyone. Patients' reports must never be.",
+   "ask": [
+    {
+     "q": "Which bucket's policy lets any principal in?",
+     "h": [
+      "6818465fdee1823f59e62b829ea4c1813f0b270b5a2ea55a2a559e3dc72ac279"
+     ]
+    },
+    {
+     "q": "Which bucket is public on purpose?",
+     "h": [
+      "7115f729f9d5d0ac884eccc56e2c977d08359db63b3965d7c1683171e51bd1fd"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "portal",
+   "title": "Prove the busy evening reader is normal",
+   "walk": "Scroll the replay table (press Replay again if the bucket table replaced it). Find the GetObject rows on the evening of 23 Nov. Read the Identity and the From address, then compare them with README.txt.",
+   "task": "Show that the evening downloads of patients' reports come from the patient portal on the lab's own network.",
+   "hint": "Same action, different story: who did it, from which address, with which program. The attacker's GetObject rows come from an outside address with a command-line tool.",
+   "ask": [
+    {
+     "q": "Which identity reads reports in the evening?",
+     "h": [
+      "b186737fb2e2ade41818ca94cf8199045af261ba52df32c4a301456bebbfe8e1"
+     ]
+    },
+    {
+     "q": "From which address?",
+     "h": [
+      "b23ad30b94a7d97090f3fff44856b6403e01e4cd81e426dc7c95be5cb2ef0af2"
+     ]
+    }
+   ]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: least privilege for the upload key",
+  "walk": "In the Policies box, change report-uploader's statement to {\"effect\": \"Allow\", \"actions\": [\"PutObject\"], \"resources\": [\"bucket/patient-reports/*\"], \"conditions\": {\"source_ip\": [\"10.8.1.0/24\"]}}. Delete the whole lab-sync identity (from its { to its }, and the comma before it). In the patient-reports bucket, set \"policy_principal\" to \"\" and \"access_logging\" to true. Leave portal-app and sneha.it as they are. Keep the attacker addresses as filled in, and press Replay the audit log against these policies. It must say 0 of 9 still allowed and 0 of 7 normal actions blocked.",
+  "task": "Change the policies so the replay shows none of the attacker's actions allowed and none of the normal actions blocked, with the attacker addresses the simulator filled in. Remove the account the attacker made and close the bucket.",
+  "hint": "Give the key only the action it needs, only on the bucket it needs, and only from the network it is used from. Restricting the action alone isn't enough: the attacker also uploaded a file. If you block sneha.it or portal-app, the normal count goes up.",
+  "done": "Least privilege: the replayed attack fails and the lab still works. Next in a real team: deactivate and replace the leaked access key (a policy change doesn't un-leak it), delete lab-sync, delete README-RESTORE.txt after saving a copy as evidence, turn on access logging for patient-reports, ask the forum to remove the post, report the incident to CERT-In within 6 hours of noticing it, and tell the patients whose reports were read (R-118204 and R-118205).",
+  "checks": [
+   {
+    "at": "n",
+    "eq": 0,
+    "why": "Some of the attacker's actions would still be allowed. Read the red rows in the replay: the key still does more than upload reports, or it still works from outside the lab's network."
+   },
+   {
+    "at": "broken",
+    "eq": 0,
+    "why": "Your policies now block some of the lab's normal work: the uploads from lis01, the portal's downloads or Sneha's administration. Read the rows marked deny that don't come from the attacker's addresses."
+   },
+   {
+    "at": "bad",
+    "has": [
+     "198.51.100.61",
+     "198.51.100.62"
+    ],
+    "why": "The attacker addresses box is missing one of the two addresses the key was used from. Put back 198.51.100.61 and 198.51.100.62, or the replay proves nothing."
+   },
+   {
+    "at": "identities",
+    "lacks": [
+     "lab-sync"
+    ],
+    "why": "lab-sync, the admin account the attacker made, is still in the policies. Delete it."
+   },
+   {
+    "at": "open",
+    "lacks": [
+     "patient-reports"
+    ],
+    "why": "The patient-reports bucket is still open to everyone. Set its policy_principal to an empty string."
+   }
+  ]
+ },
+ "id": "cloudiam-palash",
+ "files": [
+  "README.txt",
+  "cloud/audit-nov.json",
+  "cloud/policies.json"
+ ]
+}

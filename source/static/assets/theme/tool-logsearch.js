@@ -25,14 +25,14 @@
       var name = r("file").value, q = r("q").value;
       if (!q.trim()) { r("msg").textContent = "Type something to search for first."; return; }
       if (!own(files, name)) return;
-      var re = pattern(q), all = linesOf(files[name]), hits = [];
-      all.forEach(function (l, i) { if (re.test(l)) hits.push((i + 1) + ": " + l); });
+      var re = pattern(q), all = linesOf(files[name]), hits = [], nums = [];
+      all.forEach(function (l, i) { if (re.test(l)) { hits.push((i + 1) + ": " + l); nums.push(i + 1); } });
       r("out").hidden = !hits.length;
       r("out").textContent = hits.slice(0, SHOW).join("\n");
       var text = hits.length + " of " + all.length + " lines match" + (hits.length > SHOW ? ", showing the first " + SHOW : "") + ".";
       if (typeof st.n === "number") text += hits.length === st.n ? " Same count as the recorded search." : " The recorded search found " + st.n + ".";
       r("msg").textContent = text;
-      last = { file: name, q: q, n: hits.length };
+      last = { file: name, q: q, n: hits.length, lines: nums };
       if (ctx.emit) ctx.emit("result", last, "Log search: " + q + " (" + hits.length + ")");
       if (r("save")) r("save").disabled = false;
       if (ctx.remember) ctx.remember({ file: name, q: q });

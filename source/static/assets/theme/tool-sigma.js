@@ -407,6 +407,10 @@
         missed.map(function (e) { return row(e, "tg-fn"); }).join("") + "</table>";
     }
 
+    function out() {
+      var sc = score() || { tp: 0, fp: res.hits.length, fn: 0 };
+      return { rule: F.r("rule").value, n: res.hits.length, bad: Object.keys(bad), ls: F.r("ls").checked, hits: res.hits.map(function (e) { return e._key; }), tp: sc.tp, fp: sc.fp, fn: sc.fn, blank: ["rule"] };
+    }
     function test(quiet) {
       F.r("out").hidden = true;
       try { rule = compile(F.r("rule").value); } catch (e) {
@@ -420,10 +424,8 @@
       res.pool.forEach(function (e) { srcs[K.base(e._src)] = 1; });
       var n = res.hits.length;
       F.msg("\"" + rule.title + "\" matched " + n + " of " + res.pool.length + " events in " + (Object.keys(srcs).join(", ") || "no logs") + "." + (quiet ? "" : F.compare(n, "rule")));
-      score();
       draw();
-      F.ready({ rule: F.r("rule").value, n: n, bad: Object.keys(bad), ls: F.r("ls").checked, blank: ["rule"] },
-        "Sigma: \"" + rule.title + "\" matches " + n + " event" + (n === 1 ? "" : "s"));
+      F.ready(out(), "Sigma: \"" + rule.title + "\" matches " + n + " event" + (n === 1 ? "" : "s"));
     }
 
     el.addEventListener("change", function (e) {
@@ -431,7 +433,7 @@
       if (!k) return;
       if (e.target.checked) bad[k] = 1; else delete bad[k];
       keep();
-      if (res) { score(); draw(); F.ready({ rule: F.r("rule").value, n: res.hits.length, bad: Object.keys(bad), ls: F.r("ls").checked, blank: ["rule"] }, "Sigma: \"" + rule.title + "\" matches " + res.hits.length + " events"); }
+      if (res) { draw(); F.ready(out(), "Sigma: \"" + rule.title + "\" matches " + res.hits.length + " events"); }
     });
     F.r("go").addEventListener("click", function () { test(false); });
     F.r("spl").addEventListener("click", function () {

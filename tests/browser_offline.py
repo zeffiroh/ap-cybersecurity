@@ -29,7 +29,7 @@ def watch(page, base):
 
     def seen(req):
         u = req.url
-        if not u.startswith((base, "data:", "blob:")) and ".neon.tech/" not in u:
+        if not u.startswith((base, "data:", "blob:")) and ".neon.tech/" not in u and ".supabase.co/" not in u:
             outside.append(u)
     page.on("request", seen)
     return outside

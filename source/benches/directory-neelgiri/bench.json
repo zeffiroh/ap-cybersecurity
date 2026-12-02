@@ -1,0 +1,59 @@
+{
+ "program": "directory",
+ "title": "Neelgiri Public School: a leaver, an old admin and a nested path",
+ "level": "Beginner",
+ "org": "Neelgiri Public School, Ooty, 30 staff accounts, one IT coordinator",
+ "intro": "Tuesday 25 November. The school board's auditors visit on Friday. The principal wants a leaver's account closed, an old admin account checked and the student lab helpers limited to what they need. Find each problem in Directory admin, fix it without breaking the student information sync, and recheck who can still reach Domain-Admins.",
+ "levels": {
+  "walk": "Walkthrough: every step says what to click and where to look, and the hints are open.",
+  "practice": "Practice: each step says what to find, not how. Hints are one click away.",
+  "solo": "Solo: just the goal and the questions. No hints, and the findings check says how many of its checks pass, not which."
+ },
+ "steps": [
+  {
+   "id": "open",
+   "title": "Open Directory admin on the bench",
+   "walk": "Press Open Directory admin at the top of this window. Read README.txt in the Evidence list: the principal's four requests.",
+   "task": "Open Directory admin on the bench and read the principal's note (README.txt).",
+   "hint": "The Open button is at the top of this window, next to the level.",
+   "check": {"opened": true}
+  },
+  {
+   "id": "leaver",
+   "title": "The leaver",
+   "walk": "Type dsouza in the find box and click t.dsouza. The Object tab shows Enabled: yes and Leaving on 2026-10-31.",
+   "task": "Find the teacher who left and check whether her account still works.",
+   "hint": "Leavers are disabled on their last day, not deleted: the files and mail they leave behind still need an owner.",
+   "ask": [["Which share can her account still write to? (group name)", ["Exam-Share-Write"]]]
+  },
+  {
+   "id": "stale",
+   "title": "The old admin",
+   "walk": "Find admin.ravi. Look at Last logon and Member of.",
+   "task": "Find the old admin account: when was it last used and what can it do?",
+   "hint": "An admin account nobody has used for almost two years is a gift to an attacker: nobody would notice it being used.",
+   "ask": [["In which year did admin.ravi last sign in?", ["2025"]]]
+  },
+  {
+   "id": "nested",
+   "title": "The nested path",
+   "walk": "Click lab.hemant. Member of shows Lab-Helpers, and Through nesting shows IT-Support and Domain-Admins. Open Recheck paths, start from lab.hemant and press Recheck the path.",
+   "task": "Find how a student lab helper reaches Domain-Admins without being in it.",
+   "hint": "Groups inside groups pass everything down. Look at what Lab-Helpers is inside.",
+   "ask": [["Which group is Lab-Helpers inside that it should not be?", ["IT-Support"]]]
+  }
+ ],
+ "fix": {
+  "title": "Fix and prove: close the leaver, the old admin and the nested path, keep the sync running",
+  "walk": "Disable t.dsouza and admin.ravi. Open the group IT-Support and Remove Lab-Helpers from its members. Leave svc-sims alone (read the warning if you try to disable it). Recheck paths should say now 0. Press Save my changes.",
+  "task": "Disable the leaver and the stale admin, break the nested path to Domain-Admins, keep the service account working, and save.",
+  "hint": "Disabling svc-sims would stop the marks sync before Monday: it isn't the problem. The nested group is fixed by taking Lab-Helpers out of IT-Support, not by deleting anyone.",
+  "done": "Proven. The leaver and the old admin are disabled (events 4725), Lab-Helpers is no longer inside IT-Support, nobody outside the IT team can reach Domain-Admins, and the student information sync still runs. Next: give the lab helpers a delegated right to reset passwords on the Computers Lab OU only, raise the domain's minimum password length from 8, and turn on an account lockout threshold before the auditors come.",
+  "checks": [
+   {"at": "disabled", "has": ["t.dsouza"], "why": "The leaver's account still works."},
+   {"at": "disabled", "has": ["admin.ravi"], "why": "The old admin account is still enabled."},
+   {"at": "disabled", "lacks": ["svc-sims"], "why": "The student information sync account is disabled: marks won't sync."},
+   {"at": "da_paths", "only": [], "why": "Someone outside the IT team can still reach Domain-Admins. Use Recheck paths."}
+  ]
+ }
+}
